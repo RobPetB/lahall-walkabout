@@ -236,7 +236,7 @@ body { background: var(--sky); color: var(--panel-fg); font-family: var(--font-s
       <small>Drag to look around · scroll or pinch to zoom</small>
     </div>
     <div class="panel readout" id="readout">59.4240°N 18.0741°E</div>
-    <div class="credit panel">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, via Overture Maps. Terrain, building heights, roof shapes and trees from laser data © <a href="https://www.lantmateriet.se/" target="_blank" rel="noopener">Lantmäteriet</a> (CC BY 4.0), scanned 2021. Facades, traffic, people and some street furniture are simulated.</div>
+    <div class="credit panel">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, via Overture Maps. Terrain, building heights, roof shapes and trees from laser data © <a href="https://www.lantmateriet.se/" target="_blank" rel="noopener">Lantmäteriet</a> (CC BY 4.0), scanned 2021. Ground colour from Copernicus Sentinel-2 data, 2025. Facades, traffic, people and some street furniture are simulated.</div>
   </div>
 
   <div class="corner br">
@@ -281,7 +281,9 @@ if (!window.THREE) { fail('The 3D library did not load. Check the connection and
 fetch('world.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(function (w) {
     var ready = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 1500); })]) : Promise.resolve();
-    return ready.then(function () { start(w); });
+    /* the satellite picture that colours the ground has to be decoded before the ground is painted */
+    var pic = !w.sat ? Promise.resolve() : new Promise(function (res) { var im = new Image(); im.onload = function () { w.sat.im = im; res(); }; im.onerror = function () { res(); }; im.src = w.sat.img; setTimeout(res, 4000); });
+    return Promise.all([ready, pic]).then(function () { start(w); });
   })
   .catch(function (e) { fail(T('The map of Lahäll could not be loaded (' + e.message + '). Reload to try again.', 'Kartan över Lahäll gick inte att ladda (' + e.message + '). Ladda om sidan för att försöka igen.')); });
 
@@ -426,6 +428,12 @@ function paintGround(c, clip) {
   c.lineJoin = 'round';
   var over = { water: 1, pool: 1, parking: 1, paved: 1 };
   polysSorted.forEach(function (g) { if (!see(g)) return; if (!over[g.k]) poly(g, LD(GC[g.k])); });
+  /* what the land really looks like from orbit: woods darker, lawns and fairways brighter. Ten metres a pixel, so it colours
+     the land between things and says nothing about a single house. A summer picture, so it fades with the season. */
+  if (W.sat && W.sat.im && seasonNow !== 'winter') {
+    c.save(); c.globalAlpha = seasonNow === 'summer' ? 0.6 : 0.35; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.drawImage(W.sat.im, W.sat.x0, W.sat.z0, W.sat.w, W.sat.h); c.restore();
+  }
   polys.forEach(function (g) { if (!see(g)) return; if (g.k === 'water') poly(g, WT('#5f93b8')); });
   streams.forEach(function (l) { line(l, 2.2, WT('#5f93b8')); });
   polys.forEach(function (g) { if (!see(g)) return; if (g.k === 'pool') poly(g, WT('#58c0d6')); });
@@ -2397,7 +2405,7 @@ var STATIC = [
 ];
 var STATIC_HTML = [
   ['#keys', null, '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> flytta · dra eller klicka för att titta · <kbd>Shift</kbd> fortare · <kbd>E</kbd> <kbd>Q</kbd> upp och ner · <kbd>F</kbd> gå eller flyg · <kbd>T</kbd> rundtur · bil eller cykel: <kbd>W</kbd> <kbd>S</kbd> fart, <kbd>A</kbd> <kbd>D</kbd> styr'],
-  ['.credit', null, 'Kartdata © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-bidragsgivare, via Overture Maps. Terräng, hushöjder, takformer och träd från laserdata © <a href="https://www.lantmateriet.se/" target="_blank" rel="noopener">Lantmäteriet</a> (CC BY 4.0), skannat 2021. Fasader, trafik, människor och en del gatumöbler är simulerade.'],
+  ['.credit', null, 'Kartdata © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-bidragsgivare, via Overture Maps. Terräng, hushöjder, takformer och träd från laserdata © <a href="https://www.lantmateriet.se/" target="_blank" rel="noopener">Lantmäteriet</a> (CC BY 4.0), skannat 2021. Markfärg från Copernicus Sentinel-2-data, 2025. Fasader, trafik, människor och en del gatumöbler är simulerade.'],
   ['#hello1', null, 'Du börjar i en flygande rundtur. Välj <b>Gå</b>, <b>Flyg</b>, <b>Kör</b>, <b>Cykla</b> eller <b>Tåg</b> högst upp för att ta dig fram själv.'],
   ['#hello2', null, 'Dra för att titta runt. Flytta dig med W A S D på tangentbord, eller med vänstra halvan av skärmen på telefon.'],
   ['#hello3', null, 'Sök efter en adress eller plats, eller tryck på <b>Rutt</b> för att planera en resa och följa den.'],

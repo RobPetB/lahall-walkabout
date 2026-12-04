@@ -427,7 +427,7 @@ function WT(hex) { return seasonNow === 'winter' ? '#d3dee6' : hex; }
    One small picture of the whole area is there from the start; sharper squares are fetched around you as you move.
    It is a summer picture, so winter falls back to the drawn map with its snow. */
 var photo = (function () {
-  var O = W.orto, want = true, tiles = {}, pending = 0, dirty = [false, false], last = 0, COARSE = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  var O = W.orto, want = true, tiles = {}, pending = 0, dirty = [false, false], last = 0, lastFine = 0, COARSE = window.matchMedia && matchMedia('(pointer: coarse)').matches;
   try { if (localStorage.getItem('lahall-ground') === 'map') want = false; } catch (e) {}
   function load(l, i, j) {
     var L = O.levels[l], k = L.p + '_' + i + '_' + j; if (tiles[k]) return;
@@ -459,7 +459,7 @@ var photo = (function () {
     near: function (x, z, alt, now) {
       if (!this.active()) return;
       if (!pending && dirty[0]) { dirty[0] = dirty[1] = false; repaintGround(); }
-      else if (!pending && dirty[1]) { dirty[1] = false; detail.repaint(); }
+      else if (dirty[1] && now - lastFine > 1) { dirty[1] = false; lastFine = now; detail.repaint(); }   /* the patch around you sharpens square by square, without waiting for the rest */
       if (now - last < 0.5 || pending > 3) return; last = now;
       var m = missing(0, x, z, 500 + Math.min(1500, alt * 3)); if (m) { load(0, m[0], m[1]); return; }
       if (alt < 260 && O.levels[1]) { m = missing(1, x, z, 200); if (m) { load(1, m[0], m[1]); return; } }

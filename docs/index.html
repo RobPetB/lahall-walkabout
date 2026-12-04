@@ -428,12 +428,12 @@ function WT(hex) { return seasonNow === 'winter' ? '#d3dee6' : hex; }
    One small picture of the whole area is there from the start; sharper squares are fetched around you as you move.
    It is a summer picture, so winter falls back to the drawn map with its snow. */
 var photo = (function () {
-  var O = W.orto, want = true, tiles = {}, pending = 0, dirty = [false, false], last = 0;
+  var O = W.orto, want = true, tiles = {}, pending = 0, dirty = [false, false], last = 0, lastFine = 0, COARSE = window.matchMedia && matchMedia('(pointer: coarse)').matches;
   try { if (localStorage.getItem('lahall-ground') === 'map') want = false; } catch (e) {}
   function load(l, i, j) {
     var L = O.levels[l], k = L.p + '_' + i + '_' + j; if (tiles[k]) return;
     var t = tiles[k] = { im: new Image(), ok: false, l: l, res: L.res, x: O.x0 + i * L.span, z: O.z0 + j * L.span }; pending++;
-    t.im.onload = function () { t.ok = true; pending--; dirty[l] = true; }; t.im.onerror = function () { pending--; }; t.im.src = 'orto/' + k + '.jpg';
+    t.im.onload = function () { t.ok = true; pending--; dirty[l ? 1 : 0] = true; }; t.im.onerror = function () { pending--; }; t.im.src = 'orto/' + k + '.jpg';
   }
   /* the nearest square of a level that is within reach and not yet asked for */
   function missing(l, x, z, r) {
@@ -450,7 +450,7 @@ var photo = (function () {
     /* `clip` is given for the sharp patch around you: only that gets the finest squares */
     draw: function (c, clip) {
       c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(O.im, O.x0, O.z0, O.w, O.h);
-      for (var l = 0; l < (clip ? 2 : 1); l++) for (var k in tiles) {
+      for (var l = 0; l < (clip ? O.levels.length : 1); l++) for (var k in tiles) {
         var t = tiles[k]; if (!t.ok || t.l !== l) continue; var w = t.im.naturalWidth * t.res, h = t.im.naturalHeight * t.res;
         if (clip && (t.x > clip[2] || t.x + w < clip[0] || t.z > clip[3] || t.z + h < clip[1])) continue; c.drawImage(t.im, t.x, t.z, w, h);
       }
@@ -460,13 +460,16 @@ var photo = (function () {
     near: function (x, z, alt, now) {
       if (!this.active()) return;
       if (!pending && dirty[0]) { dirty[0] = dirty[1] = false; repaintGround(); }
-      else if (!pending && dirty[1]) { dirty[1] = false; detail.repaint(); }
+      else if (dirty[1] && now - lastFine > 1) { dirty[1] = false; lastFine = now; detail.repaint(); }   /* the patch around you sharpens square by square, without waiting for the rest */
       if (now - last < 0.5 || pending > 3) return; last = now;
       var m = missing(0, x, z, 500 + Math.min(1500, alt * 3)); if (m) { load(0, m[0], m[1]); return; }
-      if (alt < 260 && O.levels[1]) { m = missing(1, x, z, 200); if (m) load(1, m[0], m[1]); }
+      if (alt < 260 && O.levels[1]) { m = missing(1, x, z, 200); if (m) { load(1, m[0], m[1]); return; } }
+      /* the finest squares are big pictures: only close to the ground, never on a phone, and let go of once you have moved on */
+      if (alt < 120 && O.levels[2] && !COARSE) { m = missing(2, x, z, 150); if (m) load(2, m[0], m[1]); }
+      for (var k in tiles) { var t = tiles[k]; if (t.l !== 2 || !t.ok) continue; var s = O.levels[2].span; if (Math.hypot(t.x + s / 2 - x, t.z + s / 2 - z) > 900) { t.im.src = ''; delete tiles[k]; } }
     },
     set: function (v) { want = v; try { localStorage.setItem('lahall-ground', v ? 'photo' : 'map'); } catch (e) {} repaintGround(); },
-    loaded: function () { var n = [0, 0]; for (var k in tiles) if (tiles[k].ok) n[tiles[k].l]++; return n; }
+    loaded: function () { var n = [0, 0, 0]; for (var k in tiles) if (tiles[k].ok) n[tiles[k].l]++; return n; }
   };
 })();
 function paintGround(c, clip) {

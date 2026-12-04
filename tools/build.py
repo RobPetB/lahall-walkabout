@@ -592,6 +592,8 @@ W['addr']=out
 print('addresses',len(out),'osm',n_osm,'streets with numbers',len(set(a[0] for a in out)),'of',len(names),file=sys.stderr)
 W['meta']={'lat0':LAT0,'lon0':LON0,'mx':MX,'mz':MZ,'xw':XW,'zw':ZW,'laser':1 if LAS else 0}
 if os.path.exists(D+'sat.json'): W['sat']=json.load(open(D+'sat.json'))   # satellite colour for the ground, see sat.py
+_om=os.path.join(D,'..','docs','orto','meta.json')
+if os.path.exists(_om): W['orto']=json.load(open(_om))   # the aerial photograph, see orto.py and orto_tiles.py
 s=json.dumps(W,separators=(',',':'),ensure_ascii=False)
 open(os.environ.get('LOUT','../world.json'),'w').write(s)
 print({k:len(json.dumps(v)) for k,v in W.items()},len(s),file=sys.stderr)

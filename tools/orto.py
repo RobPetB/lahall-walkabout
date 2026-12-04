@@ -1,7 +1,7 @@
 """Lantmäteriet orthophoto (2025, 0.16 m, EPSG:3006) -> one mosaic on the local grid, saved as orto.npy (uint8 RGB).
 Reads the cloud-optimised files over HTTP at an overview level, so only what is needed is downloaded.
 usage: orto.py out.npy [metres per pixel, default 0.64]"""
-import sys, json, urllib.request, numpy as np, rasterio
+import sys, os, json, urllib.request, numpy as np, rasterio
 from rasterio.windows import from_bounds
 from pyproj import Transformer
 out=sys.argv[1]; RES=float(sys.argv[2]) if len(sys.argv)>2 else 0.64
@@ -12,7 +12,7 @@ cx=[-XW-PAD,XW+PAD]; cz=[-ZW-PAD,ZW+PAD]
 E_,N_=T.transform([LON0+x/MX for x in cx for _ in cz],[LAT0-z/MZ for _ in cx for z in cz])
 e0,e1,n0,n1=min(E_)-5,max(E_)+5,min(N_)-5,max(N_)+5
 W_,H_=int((e1-e0)/RES)+1,int((n1-n0)/RES)+1
-mos=np.zeros((3,H_,W_),np.uint8)
+mos=np.lib.format.open_memmap(out+'.tmp',mode='w+',dtype=np.uint8,shape=(3,H_,W_))   # on disk: the finest level does not fit in memory twice
 bb=f"{LON0+cx[0]/MX},{LAT0-cz[1]/MZ},{LON0+cx[1]/MX},{LAT0-cz[0]/MZ}"
 items=json.load(urllib.request.urlopen(f"https://api.lantmateriet.se/stac-bild/v1/search?collections=orto-o2-2025&bbox={bb}&limit=50"))['features']
 with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_MAX_RETRY='5',GDAL_HTTP_RETRY_DELAY='3',GDAL_CURL_CA_BUNDLE='/root/.ccr/ca-bundle.crt'):
@@ -25,12 +25,12 @@ with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_MAX_RETRY='
             print(f['id'],(r1-r0,c1-c0),file=sys.stderr)
 # onto the local grid (x east, z south), which is turned a few degrees from the national grid
 xs=np.arange(cx[0],cx[1],RES)+RES/2; zs=np.arange(cz[0],cz[1],RES)+RES/2
-res=np.zeros((len(zs),len(xs),3),np.uint8)
+res=np.lib.format.open_memmap(out,mode='w+',dtype=np.uint8,shape=(len(zs),len(xs),3))
 for j0 in range(0,len(zs),512):
     X,Z=np.meshgrid(xs,zs[j0:j0+512]); E2,N2=T.transform(LON0+X/MX,LAT0-Z/MZ)
     col=(E2-e0)/RES-0.5; row=(n1-N2)/RES-0.5
     c=np.clip(np.floor(col).astype(int),0,W_-2); r=np.clip(np.floor(row).astype(int),0,H_-2); fc=np.clip(col-c,0,1)[None]; fr=np.clip(row-r,0,1)[None]
     v=mos[:,r,c]*(1-fc)*(1-fr)+mos[:,r,c+1]*fc*(1-fr)+mos[:,r+1,c]*(1-fc)*fr+mos[:,r+1,c+1]*fc*fr
     res[j0:j0+512]=np.moveaxis(v,0,2).round().astype(np.uint8)
-np.save(out,res); json.dump({'x0':cx[0],'z0':cz[0],'res':RES,'w':len(xs),'h':len(zs),'date':items[0]['properties']['datetime'][:10]},open(out.replace('.npy','.json'),'w'))
+res.flush(); os.remove(out+'.tmp'); json.dump({'x0':cx[0],'z0':cz[0],'res':RES,'w':len(xs),'h':len(zs),'date':items[0]['properties']['datetime'][:10]},open(out.replace('.npy','.json'),'w'))
 print(res.shape,'empty',float((res.sum(2)==0).mean()),file=sys.stderr)

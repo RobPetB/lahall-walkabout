@@ -223,6 +223,7 @@ _pooltree=STRtree(poolgeoms) if poolgeoms else None
 B=[];bgeoms=[];_nlas=0;_npool=0
 OUT={'carport','garage','garages','shed','roof','shelter','parking'}
 _ntower=0
+ROOFC=json.load(open(D+'roofs.json')) if os.path.exists(D+'roofs.json') else {}
 HOUSE={'house','detached','semidetached_house','residential','terrace',None}
 for g,p in bl:
     for q in polys(g):
@@ -284,6 +285,7 @@ for g,p in bl:
             roof=[round(r.centroid.x*10),round(r.centroid.y*10),round(l1*5),round(l2*5),round(math.atan2(e1[1],e1[0])*1000)]
         d={'p':ring(q.exterior),'h':round(H*10),'t':t,'s':h%97}
         if las: d['rr']=round(rise*10)
+        if p.get('id') in ROOFC: d['c']=ROOFC[p['id']]      # roof colour off the aerial photo, see roofs.py
         if roof: d['r']=roof
         elif las and rise>0:
             k=hip(q, rise, 3.0, 99)

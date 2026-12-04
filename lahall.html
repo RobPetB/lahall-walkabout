@@ -670,6 +670,7 @@ W.buildings.forEach(function (b, bi) {
   else if (t === 1) { var ai = s % APT.length; wc = APT[ai]; rc = ROOF[(s >> 2) % ROOF.length]; walls(APT_BRICK[ai] ? brickB : aptB, plainB, 1, ring, base, h, wc, 3.2, 4, floors, s % 4); }
   else if (t === 2) { wc = SHED[s % SHED.length]; rc = s % 3 ? FLAT2 : ROOF[s % ROOF.length]; walls(boardB, boardB, BOARD, ring, base, h, wc, 1e9, 1, 1, 0); }
   else { wc = PUB[s % PUB.length]; rc = FLAT; walls(pubB, plainB, 1, ring, base, h, wc, 3.4, 4, floors, s % 4); }
+  if (b.c) rc = col('#' + b.c);   /* the roof's real colour, read off the aerial photograph */
   if (b.r) {
     /* gabled roof on the footprint's bounding rectangle, eaves overhanging the walls */
     var cx = b.r[0] / 10, cz = b.r[1] / 10, hl = b.r[2] / 10, hw = b.r[3] / 10, a = b.r[4] / 1000, ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux;

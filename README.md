@@ -35,3 +35,7 @@ The train and the buses run by the real clock, so every viewer sees them in the 
 - Train: Roslagsbanan line 29 on SL's real timetable (valid 13 December 2026 – 24 June 2027), weekdays and weekends, both directions, for Lahäll, Näsby allé and Näsbypark. Swedish public holidays in that period run the weekend timetable. No live delays or cancellations.
 - Buses: the 58 mapped stops are real, with their real names. The four lines (A–D) joining them are invented, because real routes are not in the open map: each is the driving route between two far-apart stops, calling at every stop it passes, with a bus about every ten minutes.
 The route planner uses these timetables for departure, wait and arrival times. It plans one ride with a walk at each end; it does not change between lines.
+
+## Aerial photo
+
+The ground is Lantmäteriet's orthophoto from 31 May 2025 (0.16 m at source). `tools/orto.py` reads it over HTTP and lays it on the local grid, `tools/orto_tiles.py` cuts it into `docs/orto/` (one overview, 36 squares at 0.64 m, 132 at 0.32 m, loaded as you move), and `tools/roofs.py` reads a roof colour for each building into `data2/roofs.json`. Downloading needs a Geotorget account with the product Ortofoto Nedladdning. Winter uses the drawn map instead, and Settings has a Ground switch between the two.

@@ -236,7 +236,7 @@ body { background: var(--sky); color: var(--panel-fg); font-family: var(--font-s
       <small>Drag to look around · scroll or pinch to zoom</small>
     </div>
     <div class="panel readout" id="readout">59.4240°N 18.0741°E</div>
-    <div class="credit panel">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, via Overture Maps. Terrain, building heights, roof shapes and trees from laser data © <a href="https://www.lantmateriet.se/" target="_blank" rel="noopener">Lantmäteriet</a> (CC BY 4.0), scanned 2021. Ground colour from Copernicus Sentinel-2 data, 2025. Facades, traffic, people and some street furniture are simulated.</div>
+    <div class="credit panel">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, via Overture Maps. Terrain, building heights, roof shapes and trees from laser data © <a href="https://www.lantmateriet.se/" target="_blank" rel="noopener">Lantmäteriet</a> (CC BY 4.0), scanned 2021. Ground colour from Copernicus Sentinel-2 data, 2025. Train times from SL's timetable for line 29. Facades, road traffic, people and some street furniture are simulated.</div>
   </div>
 
   <div class="corner br">
@@ -955,6 +955,7 @@ var stars = (function () {
 
 /* ---------- timetables: where a vehicle on a fixed line is at any clock time ---------- */
 function clockNow() { return Date.now() / 1000; }
+function hhmm(epoch) { var t = new Date(epoch * 1000); try { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' }).format(t); } catch (e) { return ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2); } }
 /* A line runs out and back over its stops for ever. `stops` are distances along the line; the result repeats every `cycle` seconds. */
 function Timetable(stops, o) {
   var segs = [], t = 0, n = stops.length, natural = 0, i;
@@ -985,6 +986,83 @@ function Timetable(stops, o) {
       var wait = mod(dep.t0 - time, headway || cycle); return { dep: time + wait, arr: time + wait + (arr.t1 - dep.t0), wait: wait, ride: arr.t1 - dep.t0 };
     } };
 }
+/* ---------- Roslagsbanan line 29: the real departures ----------
+   SL's timetable for Stockholms östra–Näsbypark, valid 13 December 2026 to 24 June 2027. Times are seconds into the service
+   day, which runs past midnight, at the first stop on the map in each direction: Lahäll towards Näsbypark, and Näsbypark
+   towards Stockholm. The printed minutes at the other stops follow from fixed offsets, the same on every departure. */
+var SL29 = (function () {
+  function hm(h, m) { return h * 3600 + m * 60; }
+  function every(from, to, step) { var o = []; for (var t = from; t <= to; t += step) o.push(t); return o; }
+  var NIGHT = hm(25, 35);   /* the 'n' departure: only on nights towards a Saturday, Sunday or public holiday */
+  var TABLE = {
+    work: { out: [hm(5, 39), hm(6, 9), hm(6, 33), hm(6, 53)].concat(every(hm(7, 13), hm(19, 33), 1200), [hm(20, 3), hm(20, 33)], every(hm(21, 5), hm(24, 35), 1800)),
+            back: [hm(5, 22), hm(6, 2), hm(6, 26), hm(6, 46)].concat(every(hm(7, 6), hm(19, 46), 1200), every(hm(20, 14), hm(24, 44), 1800)) },
+    free: { out: every(hm(6, 35), hm(24, 35), 1800),
+            back: [hm(5, 44), hm(6, 44)].concat(every(hm(7, 14), hm(24, 44), 1800)) } };
+  var OUT = [0, 120, 240], BACK = [180, 60, 0];   /* seconds after the listed time, at Lahäll, Näsby allé, Näsbypark */
+  var HOLIDAYS = { '2026-12-25': 1, '2026-12-26': 1, '2027-1-1': 1, '2027-1-6': 1, '2027-3-26': 1, '2027-3-29': 1, '2027-5-1': 1, '2027-5-6': 1, '2027-6-6': 1 };
+  var fmt = null; try { fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }); } catch (e) { fmt = null; }
+  /* the service day an instant belongs to (it changes at three in the morning, Stockholm time) and when its midnight was */
+  function day(epoch) {
+    var d = new Date((epoch - 10800) * 1000), p = {};
+    if (fmt) fmt.formatToParts(d).forEach(function (x) { p[x.type] = +x.value; }); else p = { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() };
+    var into = (p.hour % 24) * 3600 + p.minute * 60 + p.second + 10800;
+    return { n: Math.round(Date.UTC(p.year, p.month - 1, p.day) / 86400000), mid: Math.round(epoch - into) };
+  }
+  function free(n) { var d = new Date(n * 86400000), w = d.getUTCDay(); return w === 0 || w === 6 || !!HOLIDAYS[d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate()]; }
+  var cache = {};
+  /* one service day: every run with the clock time at each stop, and the train sets that make them. A set that arrives at
+     Näsbypark waits there and makes the next departure back, as the real ones do. */
+  function build(n, mid, S) {
+    var key = n + ':' + mid; if (cache[key]) return cache[key];
+    var tb = TABLE[free(n) ? 'free' : 'work'], night = free(n + 1), DW = 15, TE = S[0] / 16, runs = [], sets = [];
+    function add(list, off, dir, extra) { list.concat(night ? [extra] : []).forEach(function (t0) { runs.push({ dir: dir, at: off.map(function (o) { return mid + t0 + o; }) }); }); }
+    add(tb.out, OUT, 1, NIGHT); add(tb.back, BACK, -1, NIGHT + 540);
+    runs.sort(function (a, b) { return a.at[1] - b.at[1]; });
+    var outs = runs.filter(function (r) { return r.dir > 0; }), backs = runs.filter(function (r) { return r.dir < 0; }), used = {};
+    function fo(r) { return [[r.at[0] - DW - TE, 0], [r.at[0] - DW, S[0]], [r.at[0], S[0]], [r.at[1] - DW, S[1]], [r.at[1], S[1]], [r.at[2], S[2]]]; }
+    function fb(r) { return [[r.at[2], S[2]], [r.at[1] - DW, S[1]], [r.at[1], S[1]], [r.at[0] - DW, S[0]], [r.at[0], S[0]], [r.at[0] + TE, 0]]; }
+    outs.forEach(function (r) {
+      var f = fo(r), k = -1; for (var i = 0; i < backs.length; i++) if (!used[i] && backs[i].at[2] >= r.at[2] + 120) { k = i; break; }
+      if (k >= 0) { used[k] = 1; f = f.concat(fb(backs[k])); } else f.push([mid + 97200, S[2]]);   /* the last one in stays the night */
+      sets.push(f);
+    });
+    backs.forEach(function (r, i) { if (!used[i]) sets.push([[mid + 10800, S[2]]].concat(fb(r))); });   /* and one that stayed the night makes the first run */
+    var keys = Object.keys(cache); if (keys.length > 6) delete cache[keys[0]];
+    return (cache[key] = { runs: runs, sets: sets });
+  }
+  return {
+    /* where the train sets on the map are at this instant; moving ones first */
+    live: function (epoch, S) {
+      var d = day(epoch), sets = build(d.n, d.mid, S).sets, out = [];
+      for (var i = 0; i < sets.length; i++) {
+        var f = sets[i]; if (epoch < f[0][0] || epoch >= f[f.length - 1][0]) continue;
+        var k = 0; while (k < f.length - 2 && epoch >= f[k + 1][0]) k++;
+        var a = f[k], b = f[k + 1], j = k; while (j < f.length - 1 && f[j + 1][1] === f[j][1]) j++;
+        var dir = j < f.length - 1 ? (f[j + 1][1] > f[j][1] ? 1 : -1) : -1;
+        if (a[1] === b[1]) { out.push({ s: a[1], dir: dir, v: 0, dep: j < f.length - 1 ? f[j][0] : null }); continue; }
+        var u = (epoch - a[0]) / (b[0] - a[0]), e = u * u * (3 - 2 * u);
+        out.push({ s: a[1] + (b[1] - a[1]) * e, dir: dir, v: Math.abs(b[1] - a[1]) / (b[0] - a[0]) * 6 * u * (1 - u), dep: null });
+      }
+      return out.sort(function (p, q) { return (q.v > 0) - (p.v > 0); });
+    },
+    /* the next run from stop `i` to stop `j` (0 Lahäll, 1 Näsby allé, 2 Näsbypark) leaving at or after `epoch` */
+    trip: function (i, j, epoch, S) {
+      var d = day(epoch), dir = j > i ? 1 : -1;
+      for (var x = 0; x < 3; x++) {
+        var runs = build(d.n + x, d.mid + x * 86400, S).runs;
+        for (var k = 0; k < runs.length; k++) { var r = runs[k]; if (r.dir === dir && r.at[i] >= epoch) { var arr = r.at[j]; return { dep: r.at[i], arr: arr, wait: r.at[i] - epoch, ride: arr - r.at[i] }; } }
+      }
+      return null;
+    },
+    /* when the next train comes onto the map, or leaves Näsbypark */
+    next: function (epoch, S) {
+      var d = day(epoch), best = null;
+      for (var x = 0; x < 3 && best === null; x++) build(d.n + x, d.mid + x * 86400, S).runs.forEach(function (r) { var t = r.dir > 0 ? r.at[0] : r.at[2]; if (t >= epoch && (best === null || t < best)) best = t; });
+      return best;
+    },
+    day: day, free: free };
+})();
 /* ---------- the train ---------- */
 var train = (function () {
   var P = pts(W.train.p), cum = [0];
@@ -997,7 +1075,7 @@ var train = (function () {
   }
   var body = new THREE.MeshLambertMaterial({ color: '#1f4f96' }), band = new THREE.MeshLambertMaterial({ color: '#27313c', emissive: '#ffd58a', emissiveIntensity: 0 }), top = new THREE.MeshLambertMaterial({ color: '#c9ccce' });
   var cars = [];
-  for (var c = 0; c < 3; c++) {
+  for (var c = 0; c < 6; c++) {   /* two sets of three cars: one can be on its way in while another waits at Näsbypark */
     var g = new THREE.Group();
     var b1 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.7, 19), body); b1.position.y = 1.95;
     var b2 = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.85, 17.6), band); b2.position.y = 2.45;
@@ -1005,15 +1083,25 @@ var train = (function () {
     g.add(b1); g.add(b2); g.add(b3); scene.add(g); cars.push(g);
   }
   var stops = W.train.stops.slice().concat([45, len - 5]).sort(function (a, b) { return a - b; });
-  /* Roslagsbanan's Näsbypark branch on a fixed 12-minute pattern; the western end of the line is where it leaves the map */
-  var tt = Timetable(stops, { v: 11, dwell: 20, turn: 40, round: 120 });
+  /* Roslagsbanan's Näsbypark branch on SL's real timetable; the southern end of the line is where it leaves the map */
+  var SS = W.train.stops.slice(0, 3), real = SS.length === 3;
+  var tt = real ? { trip: function (from, to, time) { var i = SS.indexOf(from), j = SS.indexOf(to); return i < 0 || j < 0 || i === j ? null : SL29.trip(i, j, time, SS); } }
+                : Timetable(stops, { v: 11, dwell: 20, turn: 40, round: 120 });
   var s = stops.length > 2 ? stops[1] : len / 2, dir = 1, v = 0, wait = 0, tmp = {};
-  var ext = 0;
+  var ext = 0, away = false, other = null, dep = null;
+  function put(k, at0, show) { for (var c = 0; c < 3; c++) { var car = cars[k * 3 + c]; car.visible = show; if (!show) continue; var q = at(at0 + (c - 1) * 19.8, tmp); car.position.set(q.x, hAt(q.x, q.z) + 0.2 + railLift(q.x, q.z), q.z); car.rotation.y = q.a; } }
   return { band: band, nextStop: function () { var best = null; (W.train.stops || []).forEach(function (st, i) { var dd = (st - s) * dir; if (dd > 1 && (!best || dd < best.dist)) best = { name: (W.train.names || [])[i] || 'stop', dist: dd }; }); return best; }, stations: W.train.stops.slice(), timetable: tt, at: at, drive: function (sv, d, vv) { s = Math.max(0, Math.min(len, sv)); dir = d; v = vv; wait = 0; ext = 0.4; }, pos: function () { return at(s, tmp); }, cab: function () { var q = at(s + dir * 27.5, tmp); return { x: q.x, z: q.z, a: q.a + (dir > 0 ? 0 : Math.PI), v: v, wait: wait }; }, step: function (dt) {
-    if (ext > 0) { ext -= dt; }   /* a trip is driving the train */
+    if (ext > 0) { ext -= dt; away = false; other = null; dep = null; }   /* a trip is driving the train */
+    else if (dt > 0 && real) {
+      var L = SL29.live(clockNow(), SS);
+      if (L.length) { s = L[0].s; dir = L[0].dir; v = L[0].v; dep = L[0].dep; away = false; other = L[1] && Math.abs(L[1].s - s) > 70 ? L[1].s : null; }
+      else { away = true; other = null; dep = null; v = 0; s = 0; dir = 1; }   /* between trains there is no train: the line is empty */
+    }
     else if (dt > 0) { var now = tt.pos(clockNow()); s = now.s; dir = now.dir; v = now.v; }
-    for (var c = 0; c < 3; c++) { var q = at(s + (c - 1) * 19.8, tmp); cars[c].position.set(q.x, hAt(q.x, q.z) + 0.2 + railLift(q.x, q.z), q.z); cars[c].rotation.y = q.a; }
-  } };
+    put(0, s, !away); put(1, other === null ? 0 : other, other !== null);
+  },
+  /* what a passenger would want to know: is there a train, and when does the next thing happen */
+  status: function () { return { away: away, dep: dep, next: away && real ? SL29.next(clockNow(), SS) : null }; } };
 })();
 
 /* ---------- cars and people ---------- */
@@ -2331,7 +2419,7 @@ function drawMapBase() {
 }
 function drawMap() {
   mctx.drawImage(mapBase, 0, 0);
-  var t = train.pos(), q = mxy(t.x, t.z); mctx.fillStyle = skyNow === 'dusk' ? '#ffd58a' : '#1b4f93'; mctx.fillRect(q[0] - 4, q[1] - 4, 8, 8);
+  if (!train.status().away) { var t = train.pos(), q = mxy(t.x, t.z); mctx.fillStyle = skyNow === 'dusk' ? '#ffd58a' : '#1b4f93'; mctx.fillRect(q[0] - 4, q[1] - 4, 8, 8); }
   journey.mini().forEach(function (l) { mctx.beginPath(); l.p.forEach(function (v, i) { var w = mxy(v.x, v.z); if (i) mctx.lineTo(w[0], w[1]); else mctx.moveTo(w[0], w[1]); }); mctx.lineWidth = 4; mctx.strokeStyle = l.c; mctx.lineJoin = 'round'; mctx.stroke(); });
   q = mxy(me.x, me.z); mctx.save(); mctx.translate(q[0], q[1]); mctx.rotate(-me.yaw);
   mctx.beginPath(); mctx.moveTo(0, -13); mctx.lineTo(8, 9); mctx.lineTo(0, 4); mctx.lineTo(-8, 9); mctx.closePath();
@@ -2350,12 +2438,16 @@ function hud() {
   var tw = me.mode === 'route' ? journey.where() : null; if (tw) { gx = tw.x; gz = tw.z; }
   /* in a vehicle the sign is about where the vehicle is, not where the camera looks */
   if ((me.mode === 'drive' || me.mode === 'bike') && ride.on) { gx = ride.x; gz = ride.z; }
-  if (me.mode === 'train') { var ns = train.nextStop(); tw = { x: me.x, z: me.z, name: 'Roslagsbanan', next: ns ? T('next stop ', 'nästa hållplats ') + ns.name : null, dist: ns ? ns.dist : 0 }; gx = me.x; gz = me.z; }
+  if (me.mode === 'train') { var ns = train.nextStop(), ts = train.status();
+    tw = { x: me.x, z: me.z, name: 'Roslagsbanan', next: ns ? T('next stop ', 'nästa hållplats ') + ns.name : null, dist: ns ? ns.dist : 0 };
+    /* the real timetable has gaps: say when the next train comes, or when the one standing here leaves */
+    if (ts.away) { tw.next = ts.next ? T('no train on this stretch · next ', 'inget tåg på sträckan · nästa ') + hhmm(ts.next) : null; tw.dist = 0; }
+    else if (ts.dep) { tw.next = T('departs ', 'avgår ') + hhmm(ts.dep) + (ns ? ' · ' + T('next stop ', 'nästa hållplats ') + ns.name : ''); tw.dist = 0; } gx = me.x; gz = me.z; }
   var st = tw && tw.name ? tw.name : nearestStreet(gx, gz, me.mode === 'walk' ? 28 : 60) || ((me.mode === 'drive' || me.mode === 'bike') ? lastRoad : null), pl = nearestPlace(gx, gz);
   if (st) lastRoad = st;
   var title = st || (pl.d < 260 ? pl.name : 'Lahäll');
   if (title !== lastStreet) { streetEl.textContent = title; lastStreet = title; }
-  var sub = tw && tw.next ? (me.mode === 'train' ? tw.next.charAt(0).toUpperCase() + tw.next.slice(1) : T('Then ', 'Sedan ') + tw.next) + ' · ' + journey.far(tw.dist) : 'Täby · ' + (pl.d < 160 ? pl.name : Math.round(pl.d / 10) * 10 + T(' m to ', ' m till ') + pl.name);
+  var sub = tw && tw.next ? (me.mode === 'train' ? tw.next.charAt(0).toUpperCase() + tw.next.slice(1) : T('Then ', 'Sedan ') + tw.next) + (me.mode === 'train' && !tw.dist ? '' : ' · ' + journey.far(tw.dist)) : 'Täby · ' + (pl.d < 160 ? pl.name : Math.round(pl.d / 10) * 10 + T(' m to ', ' m till ') + pl.name);
   if (distEl.textContent !== sub) distEl.textContent = sub;
   var lat = M.lat0 - me.z / M.mz, lon = M.lon0 + me.x / M.mx, brg = ((-me.yaw * 180 / Math.PI) % 360 + 360) % 360;
   readEl.innerHTML = '<b>' + lat.toFixed(4) + '°N ' + lon.toFixed(4) + '°E</b> <span>·</span> ' + (LANG === 'sv' ? DIRS_SV : DIRS)[Math.round(brg / 45) % 8] + ' ' + ('00' + Math.round(brg) % 360).slice(-3) + '° <span>·</span> ' +
@@ -2405,7 +2497,7 @@ var STATIC = [
 ];
 var STATIC_HTML = [
   ['#keys', null, '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> flytta · dra eller klicka för att titta · <kbd>Shift</kbd> fortare · <kbd>E</kbd> <kbd>Q</kbd> upp och ner · <kbd>F</kbd> gå eller flyg · <kbd>T</kbd> rundtur · bil eller cykel: <kbd>W</kbd> <kbd>S</kbd> fart, <kbd>A</kbd> <kbd>D</kbd> styr'],
-  ['.credit', null, 'Kartdata © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-bidragsgivare, via Overture Maps. Terräng, hushöjder, takformer och träd från laserdata © <a href="https://www.lantmateriet.se/" target="_blank" rel="noopener">Lantmäteriet</a> (CC BY 4.0), skannat 2021. Markfärg från Copernicus Sentinel-2-data, 2025. Fasader, trafik, människor och en del gatumöbler är simulerade.'],
+  ['.credit', null, 'Kartdata © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-bidragsgivare, via Overture Maps. Terräng, hushöjder, takformer och träd från laserdata © <a href="https://www.lantmateriet.se/" target="_blank" rel="noopener">Lantmäteriet</a> (CC BY 4.0), skannat 2021. Markfärg från Copernicus Sentinel-2-data, 2025. Tågtider från SL:s tidtabell för linje 29. Fasader, vägtrafik, människor och en del gatumöbler är simulerade.'],
   ['#hello1', null, 'Du börjar i en flygande rundtur. Välj <b>Gå</b>, <b>Flyg</b>, <b>Kör</b>, <b>Cykla</b> eller <b>Tåg</b> högst upp för att ta dig fram själv.'],
   ['#hello2', null, 'Dra för att titta runt. Flytta dig med W A S D på tangentbord, eller med vänstra halvan av skärmen på telefon.'],
   ['#hello3', null, 'Sök efter en adress eller plats, eller tryck på <b>Rutt</b> för att planera en resa och följa den.'],
@@ -2433,7 +2525,7 @@ window.addEventListener('hashchange', function () { try { openLink(); } catch (e
   $('hellogo').addEventListener('click', function () { $('hello').hidden = true; try { localStorage.setItem('lahall-seen', '1'); } catch (e) {} canvas.focus(); });
 })();
 requestAnimationFrame(frame);
-window.__lahall = { quality: quality, dbg: function (mode) { return journey.components(mode); }, journey: journey, live: live, setSeason: setSeason, setWeather: setWeather, me: me, setMode: setMode, goTo: goTo, traffic: traffic, hAt: hAt };
+window.__lahall = { quality: quality, dbg: function (mode) { return journey.components(mode); }, journey: journey, live: live, setSeason: setSeason, setWeather: setWeather, me: me, setMode: setMode, goTo: goTo, traffic: traffic, hAt: hAt, train: train, SL29: SL29 };
 }
 })();
 </script>

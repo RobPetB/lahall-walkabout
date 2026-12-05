@@ -30,7 +30,9 @@ for i,b in enumerate([] if SKIP else B):
         mk=np.zeros((h//scale,w//scale),np.uint8)
         for q in (geom.geoms if hasattr(geom,'geoms') else [geom]):
             if q.is_empty or q.geom_type!='Polygon': continue
-            cv2.fillPoly(mk,[np.array([[(x-X0)/R-i0,(z-Z0)/R-j0] for x,z in q.exterior.coords])/scale],255) if False else cv2.fillPoly(mk,[(np.array([[(x-X0)/R-i0,(z-Z0)/R-j0] for x,z in q.exterior.coords])/scale).astype(np.int32)],255)
+            ring=lambda cs:(np.array([[(x-X0)/R-i0,(z-Z0)/R-j0] for x,z in cs])/scale).astype(np.int32)
+            cv2.fillPoly(mk,[ring(q.exterior.coords)],255)
+            for hole in q.interiors: cv2.fillPoly(mk,[ring(hole.coords)],0)     # the footprint itself: the model covers it
         return mk
     small=cv2.resize(crop,(w//2,h//2),interpolation=cv2.INTER_AREA)
     fill=cv2.inpaint(small,mask(roof.union(g),2),4,cv2.INPAINT_TELEA)

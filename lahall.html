@@ -447,7 +447,7 @@ var photo = (function () {
   }
   return {
     has: !!(O && O.im), wanted: function () { return want; },
-    active: function () { return !!(O && O.im) && want && seasonNow !== 'winter'; },
+    active: function () { return !!(O && O.im) && want; },
     /* `clip` is given for the sharp patch around you: only that gets the finest squares */
     draw: function (c, clip) {
       c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(O.im, O.x0, O.z0, O.w, O.h);
@@ -455,7 +455,9 @@ var photo = (function () {
         var t = tiles[k]; if (!t.ok || t.l !== l) continue; var w = t.im.naturalWidth * t.res, h = t.im.naturalHeight * t.res;
         if (clip && (t.x > clip[2] || t.x + w < clip[0] || t.z > clip[3] || t.z + h < clip[1])) continue; c.drawImage(t.im, t.x, t.z, w, h);
       }
-      if (seasonNow !== 'summer') { c.fillStyle = 'rgba(184,154,85,.2)'; c.fillRect(O.x0, O.z0, O.w, O.h); }
+      /* autumn and spring yellow it a little; winter lays snow over it, thin enough that drives, hedges and woods still read */
+      if (seasonNow === 'winter') { c.fillStyle = 'rgba(236,240,246,.78)'; c.fillRect(O.x0, O.z0, O.w, O.h); }
+      else if (seasonNow !== 'summer') { c.fillStyle = 'rgba(184,154,85,.2)'; c.fillRect(O.x0, O.z0, O.w, O.h); }
     },
     /* fetch the squares around a point, a few at a time, and repaint once they are in */
     near: function (x, z, alt, now) {
@@ -474,6 +476,8 @@ var photo = (function () {
   };
 })();
 /* the roofs' own pictures: one image, fetched after the world is up; until it is in, roofs keep their flat colour */
+var green = { im: null, asked: false, x0: -1916, z0: -1716, w: 3832, h: 3432,
+  load: function () { if (this.asked || !W.orto) return; this.asked = true; var im = new Image(), me_ = this; im.onload = function () { me_.im = im; repaintGround(); }; im.src = 'orto/green.png'; } };
 function syncRoofs() { roofU.value = roofTexU.value && photo.active() ? 1 : 0; }
 if (W.ra && photo.has) (function () {
   var im = new Image(); im.onload = function () { var t = new THREE.Texture(im); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.needsUpdate = true; roofTexU.value = t; syncRoofs(); };
@@ -494,6 +498,8 @@ function paintGround(c, clip) {
     c.save(); c.globalAlpha = seasonNow === 'summer' ? 0.6 : 0.35; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
     c.drawImage(W.sat.im, W.sat.x0, W.sat.z0, W.sat.w, W.sat.h); c.restore();
   }
+  /* drawn map: where things really grow, read off the photo's infrared band, so each garden gets its own lawn and yard */
+  if (!ph && seasonNow !== 'winter') { if (green.im) { c.save(); c.globalAlpha = 0.6; c.imageSmoothingEnabled = true; c.drawImage(green.im, green.x0, green.z0, green.w, green.h); c.restore(); } else green.load(); }
   polys.forEach(function (g) { if (!see(g)) return; if (g.k === 'water') poly(g, WT('#5f93b8')); });
   streams.forEach(function (l) { line(l, 2.2, WT('#5f93b8')); });
   if (!ph) polys.forEach(function (g) { if (!see(g)) return; if (g.k === 'pool') poly(g, WT('#58c0d6')); });
@@ -520,7 +526,7 @@ function paintGround(c, clip) {
   W.buildings.forEach(function (b) { if (!see(b)) return; var p = b.p; for (var i = 0; i < p.length; i += 2) { if (i) c.lineTo(p[i] / 10, p[i + 1] / 10); else c.moveTo(p[i] / 10, p[i + 1] / 10); } c.closePath(); });
   c.lineWidth = 1.6; c.strokeStyle = 'rgba(20,28,45,.16)'; c.stroke();
 }
-var outerLand = null;
+var outerLand = null, OUTER = { x0: -6016, w: 12032 };
 (function () {
   var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
   var TS = (!coarse && renderer.capabilities.maxTextureSize >= 8192) ? 4096 : 2048;
@@ -541,15 +547,24 @@ var outerLand = null;
   }
   /* the land around the mapped square, so hills carry on to the horizon */
   var P2 = [], C2 = [], I2 = [], land = col('#93ae7c'), sea = col('#5f93b8');
-  for (j = 0; j < DEM.nz; j++) for (i = 0; i < DEM.nx; i++) { var h = DH[j * DEM.nx + i] / 10, cc = h < 0.2 ? sea : land; P2.push(DEM.x0 + i * dx, h, DEM.z0 + j * dx); C2.push(cc.r, cc.g, cc.b); }
+  var U2 = [];
+  for (j = 0; j < DEM.nz; j++) for (i = 0; i < DEM.nx; i++) { var h = DH[j * DEM.nx + i] / 10, cc = h < 0.2 ? sea : land; P2.push(DEM.x0 + i * dx, h, DEM.z0 + j * dx); C2.push(cc.r, cc.g, cc.b); U2.push((DEM.x0 + i * dx - OUTER.x0) / OUTER.w, 1 - (DEM.z0 + j * dx - OUTER.x0) / OUTER.w); }
   for (j = 0; j < DEM.nz - 1; j++) for (i = 0; i < DEM.nx - 1; i++) {
     var xa = DEM.x0 + i * dx, za = DEM.z0 + j * dx; if (xa >= -XW && xa < XW && za >= -ZW && za < ZW) continue;
     k = j * DEM.nx + i; I2.push(k, k + DEM.nx, k + 1, k + 1, k + DEM.nx, k + DEM.nx + 1);
   }
-  g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C2, 3)); g.setIndex(I2); g.computeVertexNormals();
-  gm = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); gm.userData.ground = true; scene.add(gm); outerLand = { geo: g, plane: null };
+  g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C2, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U2, 2)); g.setIndex(I2); g.computeVertexNormals();
+  gm = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); gm.userData.ground = true; scene.add(gm); outerLand = { geo: g, plane: null, mesh: gm, tex: null, far: null };
   var outer = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshLambertMaterial({ color: '#93ae7c' }));
   outer.rotation.x = -Math.PI / 2; outer.position.y = -1.5; outer.userData.ground = true; scene.add(outer); outerLand.plane = outer;
+  /* a coarse aerial photo of the country around, twelve kilometres across, so the view from high up is not a green sheet */
+  if (photo.has) (function () {
+    var im = new Image(); im.onload = function () {
+      var t = new THREE.Texture(im); t.needsUpdate = true; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); outerLand.tex = t;
+      var far = new THREE.Mesh(new THREE.PlaneGeometry(OUTER.w, OUTER.w), new THREE.MeshLambertMaterial({ map: t }));
+      far.rotation.x = -Math.PI / 2; far.position.set(OUTER.x0 + OUTER.w / 2, -1.4, OUTER.x0 + OUTER.w / 2); far.userData.ground = true; scene.add(far); outerLand.far = far; repaintGround();
+    }; im.src = 'orto/outer.jpg';
+  })();
 })();
 /* a sharp patch of ground that follows you: the same painting, at several times the resolution, faded in at the edges */
 var detail = (function () {
@@ -586,6 +601,9 @@ function repaintGround() {
   detail.repaint();
   groundTiles.forEach(function (t) { paintGround(t.c); t.tex.needsUpdate = true; });
   var ca = outerLand.geo.attributes.color, land = col(LD('#93ae7c')), sea = col(WT('#5f93b8'));
+  var far = !!outerLand.tex && photo.active() && seasonNow !== 'winter', om = outerLand.mesh.material; if (far) land = sea = col('#ffffff');
+  if ((om.map === outerLand.tex && !!om.map) !== far) { om.map = far ? outerLand.tex : null; om.needsUpdate = true; }
+  if (outerLand.far) outerLand.far.visible = far;
   for (var i = 0; i < ca.count; i++) { var cc = DH[i] / 10 < 0.2 ? sea : land; ca.setXYZ(i, cc.r, cc.g, cc.b); }
   ca.needsUpdate = true; outerLand.plane.material.color.set(LD('#93ae7c'));
 }
@@ -812,7 +830,7 @@ function photoRoof(m) {
     sh.uniforms.uRoof = roofU; sh.uniforms.roofAtlas = roofTexU;
     sh.vertexShader = 'attribute vec2 auv;\nvarying vec2 vAuv;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAuv = auv;');
     sh.fragmentShader = 'uniform float uRoof;\nuniform sampler2D roofAtlas;\nvarying vec2 vAuv;\n' + sh.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\n if ( uRoof > 0.0 && vAuv.x >= 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb / max( vColor, vec3( 0.02 ) ) * texture2D( roofAtlas, vAuv ).rgb * ROOFGAIN, uRoof );'.replace('ROOFGAIN', m.map ? '1.25' : '1.0'));
+      '#include <color_fragment>\n if ( uRoof > 0.0 && vAuv.x >= 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb / max( vColor, vec3( 0.02 ) ) * texture2D( roofAtlas, vAuv ).rgb * ROOFGAIN, uRoof );'.replace('ROOFGAIN', m.map ? '1.15' : '1.0'));
   };
   return m;
 }
@@ -827,7 +845,7 @@ function snowy(m) {
 var plainMat = snowy(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
 [[woodB, wallMat(facade('wood'))], [aptB, wallMat(facade('apt'))], [brickB, wallMat(facade('apt', true))], [pubB, wallMat(facade('pub'))],
   [boardB, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: boardTex })],
-  [tileB, snowy(photoRoof(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: tileTex })))], [roofB, snowy(photoRoof(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })))], [plainB, plainMat]].forEach(function (a) {
+  [tileB, photoRoof(snowy(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: tileTex })))], [roofB, photoRoof(snowy(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })))], [plainB, plainMat]].forEach(function (a) {
   if (!a[0].p.length) return; var m = new THREE.Mesh(a[0].geo(), a[1]); m.frustumCulled = false; scene.add(m);
 });
 
@@ -2609,7 +2627,7 @@ window.addEventListener('hashchange', function () { try { openLink(); } catch (e
   $('hellogo').addEventListener('click', function () { $('hello').hidden = true; try { localStorage.setItem('lahall-seen', '1'); } catch (e) {} canvas.focus(); });
 })();
 requestAnimationFrame(frame);
-window.__lahall = { quality: quality, dbg: function (mode) { return journey.components(mode); }, journey: journey, live: live, setSeason: setSeason, setWeather: setWeather, me: me, setMode: setMode, goTo: goTo, traffic: traffic, hAt: hAt, photo: photo, train: train, SL29: SL29 };
+window.__lahall = { quality: quality, dbg: function (mode) { return journey.components(mode); }, journey: journey, live: live, setSeason: setSeason, setWeather: setWeather, me: me, setMode: setMode, goTo: goTo, traffic: traffic, hAt: hAt, photo: photo, train: train, SL29: SL29, roofs: function () { return [roofU.value, !!roofTexU.value]; } };
 }
 })();
 </script>

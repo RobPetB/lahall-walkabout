@@ -1,0 +1,24 @@
+[
+ {
+  "x": -316.5,
+  "z": -425.1,
+  "c": "f0ede3",
+  "note": "white render, set by hand"
+ },
+ {
+  "x": -306.6,
+  "z": -417.1,
+  "c": "f0ede3",
+  "note": "white render, set by hand"
+ },
+ {
+  "x": -284.4,
+  "z": -436.0,
+  "c": "a8845c",
+  "move": [
+   -13.9,
+   1.7
+  ],
+  "note": "pool house: bare wood, stands at the west corner of the pool"
+ }
+]

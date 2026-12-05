@@ -296,6 +296,12 @@ for g,p in bl:
         n=nm(p)
         if n: d['n']=n
         B.append(d); bgeoms.append(q)
+# each roof's place in the roof atlas (trueortho.py, which runs on the finished world and is keyed by position in this list)
+_ra=json.load(open(D+'roofatlas.json')) if os.path.exists(D+'roofatlas.json') else None
+if _ra and _ra.get('n')==len(B):
+    for k,v in _ra['r'].items(): B[int(k)]['a']=v
+    W['ra']={'res':_ra['res'],'w':_ra['w'],'h':_ra['h']}
+elif _ra: print('roofatlas.json is for another building list: run lean.py and trueortho.py again',file=sys.stderr)
 # wall colours given by hand (data2/walls.json: a point inside the footprint, a colour and/or a move in metres), for houses someone knows
 for o in (json.load(open(D+'walls.json')) if os.path.exists(D+'walls.json') else []):
     hit=[i for i,g in enumerate(bgeoms) if g.contains(Point(o['x'],o['z']))]
@@ -306,6 +312,7 @@ for o in (json.load(open(D+'walls.json')) if os.path.exists(D+'walls.json') else
             mx,mz=round(o['move'][0]*10),round(o['move'][1]*10)
             d['p']=[v+(mz if i%2 else mx) for i,v in enumerate(d['p'])]
             if 'r' in d: d['r'][0]+=mx; d['r'][1]+=mz
+            if 'a' in d: d['a'][0]+=mx; d['a'][1]+=mz
             assert 'k' not in d, 'moving a hipped roof is not handled'
     else: print('walls.json: no building at',o,file=sys.stderr)
 W['buildings']=B

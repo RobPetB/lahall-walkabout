@@ -306,8 +306,9 @@ try { var _l = localStorage.getItem('lahall-lang'); LANG = _l === 'sv' || _l ===
 function T(en, sv) { return LANG === 'sv' && sv !== undefined ? sv : en; }
 function rnd(seed) { var x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 function col(hex) { return new THREE.Color(hex); }
-function Buf() { this.p = []; this.c = []; this.u = []; }
-Buf.prototype.v = function (x, y, z, c, u, v) { this.p.push(x, y, z); this.c.push(c.r, c.g, c.b); if (u !== undefined) this.u.push(u, v); };
+var AUV = null;   /* while a building's roof is being built: where a point of it sits in the roof atlas */
+function Buf(atlas) { this.p = []; this.c = []; this.u = []; this.a = atlas ? [] : null; }
+Buf.prototype.v = function (x, y, z, c, u, v) { this.p.push(x, y, z); this.c.push(c.r, c.g, c.b); if (u !== undefined) this.u.push(u, v); if (this.a) { if (AUV) AUV(x, z, this.a); else this.a.push(-1, -1); } };
 Buf.prototype.tri = function (a, b, c, k) { this.v(a[0], a[1], a[2], k); this.v(b[0], b[1], b[2], k); this.v(c[0], c[1], c[2], k); };
 Buf.prototype.geo = function (flatUp) {
   if (flatUp) {
@@ -321,6 +322,7 @@ Buf.prototype.geo = function (flatUp) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
   if (this.u.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
+  if (this.a) g.setAttribute('auv', new THREE.Float32BufferAttribute(this.a, 2));
   if (flatUp) { var n = new Float32Array(this.p.length); for (var i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); }
   else g.computeVertexNormals();
   return g;
@@ -418,7 +420,7 @@ var zebras = [];
 (function () { var c = (W.furn || {}).cross || []; for (var i = 0; i < c.length; i += 2) { var n = nearestRoad(c[i] / 10, c[i + 1] / 10, function (r) { return PAVE[r.c] && r.b !== 2; }, 7); if (n) zebras.push(n); } })();
 var polysSorted = polys.slice().sort(function (a, b) { return GORDER.indexOf(a.k) - GORDER.indexOf(b.k); });
 var roadsSorted = roads.filter(function (r) { return r.b !== 1; }).sort(function (a, b) { return RORDER.indexOf(a.c) - RORDER.indexOf(b.c); });
-var seasonNow = 'summer', snowU = { value: 0 }, groundTiles = [], groundMats = [], _sc = new THREE.Color(), _sd = new THREE.Color();
+var seasonNow = 'summer', snowU = { value: 0 }, roofU = { value: 0 }, roofTexU = { value: null }, groundTiles = [], groundMats = [], _sc = new THREE.Color(), _sd = new THREE.Color();
 /* how a ground colour changes with the season: soft ground takes snow or autumn tones, hard surfaces only a dusting */
 function LD(hex) { if (seasonNow === 'summer') return hex; _sc.set(hex); if (seasonNow === 'winter') _sc.lerp(_sd.set('#f1f4f7'), 0.88); else _sc.lerp(_sd.set('#b89a55'), 0.32); return _sc.getStyle(); }
 function HD(hex) { if (seasonNow !== 'winter') return hex; _sc.set(hex); _sc.lerp(_sd.set('#eef1f4'), 0.45); return _sc.getStyle(); }
@@ -467,9 +469,15 @@ var photo = (function () {
       if (alt < 120 && O.levels[2] && !COARSE) { m = missing(2, x, z, 150); if (m) load(2, m[0], m[1]); }
       for (var k in tiles) { var t = tiles[k]; if (t.l !== 2 || !t.ok) continue; var s = O.levels[2].span; if (Math.hypot(t.x + s / 2 - x, t.z + s / 2 - z) > 900) { t.im.src = ''; delete tiles[k]; } }
     },
-    set: function (v) { want = v; try { localStorage.setItem('lahall-ground', v ? 'photo' : 'map'); } catch (e) {} repaintGround(); },
+    set: function (v) { want = v; try { localStorage.setItem('lahall-ground', v ? 'photo' : 'map'); } catch (e) {} repaintGround(); syncRoofs(); },
     loaded: function () { var n = [0, 0, 0]; for (var k in tiles) if (tiles[k].ok) n[tiles[k].l]++; return n; }
   };
+})();
+/* the roofs' own pictures: one image, fetched after the world is up; until it is in, roofs keep their flat colour */
+function syncRoofs() { roofU.value = roofTexU.value && photo.active() ? 1 : 0; }
+if (W.ra && photo.has) (function () {
+  var im = new Image(); im.onload = function () { var t = new THREE.Texture(im); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.needsUpdate = true; roofTexU.value = t; syncRoofs(); };
+  im.src = 'orto/' + (window.matchMedia && matchMedia('(pointer: coarse)').matches ? 'roofs_s.jpg' : 'roofs.jpg');
 })();
 function paintGround(c, clip) {
   var ph = photo.active(), RA = ph ? 0.5 : 1;   /* over the photograph the drawn streets are a wash, not a cover: the real surface shows through */
@@ -653,7 +661,7 @@ var APT = ['#e2d5bd', '#d2bfa5', '#b0624f', '#ebe6da', '#d6cdb7', '#a35f51', '#c
 var PUB = ['#d3ab86', '#c4c5c2', '#ddd2ba', '#bda88d'].map(col);
 var SHED = ['#8c3327', '#8c3327', '#5b5d60', '#d9dad5', '#5f4334', '#e9d59a'].map(col);
 var FLAT = col('#5c5e63'), FLAT2 = col('#3f4145'), PLINTH = col('#8d8d88'), WHITE = col('#f1f0ea'), VENT = col('#9a9da0'), CHIM = [col('#8a5645'), col('#d8d4ca'), col('#4a4c50')];
-var woodB = new Buf(), boardB = new Buf(), aptB = new Buf(), brickB = new Buf(), pubB = new Buf(), plainB = new Buf(), tileB = new Buf(), noUv = new Buf();
+var woodB = new Buf(), boardB = new Buf(), aptB = new Buf(), brickB = new Buf(), pubB = new Buf(), plainB = new Buf(), tileB = new Buf(true), roofB = new Buf(true), noUv = new Buf(), RA = W.ra || null;
 plainB.quv = function (a, b, y0, y1, c) { this.tri([a.x, y0, a.y], [b.x, y0, b.y], [b.x, y1, b.y], c); this.tri([a.x, y0, a.y], [b.x, y1, b.y], [a.x, y1, a.y], c); };
 var BOARD = 1.16, TILE = 1.2;
 function box(buf, cx, cz, ux, uz, hl, hw, y0, y1, c, top) {
@@ -674,6 +682,10 @@ W.buildings.forEach(function (b, bi) {
   else if (t === 2) { wc = b.w ? col('#' + b.w) : SHED[s % SHED.length]; rc = s % 3 ? FLAT2 : ROOF[s % ROOF.length]; walls(boardB, boardB, BOARD, ring, base, h, wc, 1e9, 1, 1, 0); }
   else { wc = b.w ? col('#' + b.w) : PUB[s % PUB.length]; rc = FLAT; walls(pubB, plainB, 1, ring, base, h, wc, 3.4, 4, floors, s % 4); }
   if (b.c) rc = col('#' + b.c);   /* the roof's real colour, read off the aerial photograph */
+  /* and its real picture: b.a says where this roof was put in the atlas (corner, turn, pixel) */
+  AUV = null;
+  if (b.a && RA) (function (a) { var c = Math.cos(a[2] / 1000), sn = Math.sin(a[2] / 1000), ox = a[0] / 10, oz = a[1] / 10;
+    AUV = function (x, z, out) { out.push((a[3] + ((x - ox) * c + (z - oz) * sn) / RA.res) / RA.w, 1 - (a[4] + ((z - oz) * c - (x - ox) * sn) / RA.res) / RA.h); }; })(b.a);
   if (b.r) {
     /* gabled roof on the footprint's bounding rectangle, eaves overhanging the walls */
     var cx = b.r[0] / 10, cz = b.r[1] / 10, hl = b.r[2] / 10, hw = b.r[3] / 10, a = b.r[4] / 1000, ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux;
@@ -706,13 +718,14 @@ W.buildings.forEach(function (b, bi) {
   } else {
     /* flat roof behind a parapet, with plant boxes on the bigger ones */
     var par = t === 2 ? 0.12 : 0.4;
-    extrude(plainB, null, ring, h + par, wc, h); fillPoly(plainB, ring, null, h + (t === 2 ? 0.1 : 0.05), t === 2 ? FLAT2 : rc === FLAT ? FLAT : FLAT);
+    extrude(plainB, null, ring, h + par, wc, h); fillPoly(roofB, ring, null, h + (t === 2 ? 0.1 : 0.05), t === 2 ? FLAT2 : rc === FLAT ? FLAT : FLAT);
     if (t !== 2) for (var k = 0; k < 3; k++) {
       var px = cxm + (rnd(s + k * 5.1) - 0.5) * (x1 - x0) * 0.5, pz = czm + (rnd(s + k * 9.7 + 2) - 0.5) * (z1 - z0) * 0.5, ok = true;
       for (var m = 0; m < 4; m++) if (!inRing(ring, px + (m & 1 ? 2.4 : -2.4), pz + (m & 2 ? 2.4 : -2.4))) ok = false;
       if (ok) box(plainB, px, pz, 1, 0, 1.1 + rnd(s + k) * 0.9, 0.9, h, h + 1.1 + rnd(s * 3 + k) * 0.9, VENT, FLAT2);
     }
   }
+  AUV = null;
   builds.push({ r: ring, x0: x0, x1: x1, z0: z0, z1: z1, h: top });
   for (var gx = Math.floor(x0 / GRID); gx <= Math.floor(x1 / GRID); gx++) for (var gz = Math.floor(z0 / GRID); gz <= Math.floor(z1 / GRID); gz++) {
     var gk = gx + ',' + gz; (grid[gk] || (grid[gk] = [])).push(bi);
@@ -791,6 +804,18 @@ function wallMat(tx) {
   wallMats.push(m); return m;
 }
 /* snow settles on anything that faces the sky */
+/* roofs wear their own photograph where there is one: the atlas colour takes the place of the flat roof colour */
+function photoRoof(m) {
+  var inner = m.onBeforeCompile;
+  m.onBeforeCompile = function (sh) {
+    if (inner) inner(sh);
+    sh.uniforms.uRoof = roofU; sh.uniforms.roofAtlas = roofTexU;
+    sh.vertexShader = 'attribute vec2 auv;\nvarying vec2 vAuv;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAuv = auv;');
+    sh.fragmentShader = 'uniform float uRoof;\nuniform sampler2D roofAtlas;\nvarying vec2 vAuv;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\n if ( uRoof > 0.0 && vAuv.x >= 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb / max( vColor, vec3( 0.02 ) ) * texture2D( roofAtlas, vAuv ).rgb * ROOFGAIN, uRoof );'.replace('ROOFGAIN', m.map ? '1.25' : '1.0'));
+  };
+  return m;
+}
 function snowy(m) {
   m.onBeforeCompile = function (sh) {
     sh.uniforms.uSnow = snowU;
@@ -802,7 +827,7 @@ function snowy(m) {
 var plainMat = snowy(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
 [[woodB, wallMat(facade('wood'))], [aptB, wallMat(facade('apt'))], [brickB, wallMat(facade('apt', true))], [pubB, wallMat(facade('pub'))],
   [boardB, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: boardTex })],
-  [tileB, snowy(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: tileTex }))], [plainB, plainMat]].forEach(function (a) {
+  [tileB, snowy(photoRoof(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: tileTex })))], [roofB, snowy(photoRoof(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })))], [plainB, plainMat]].forEach(function (a) {
   if (!a[0].p.length) return; var m = new THREE.Mesh(a[0].geo(), a[1]); m.frustumCulled = false; scene.add(m);
 });
 
@@ -1669,7 +1694,7 @@ function setWeather(name, keepSeason, cover) {
   [].forEach.call($('weathers').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === name ? 'true' : 'false'); });
 }
 function setSeason(name) {
-  seasonNow = name; SEASON.decl = SEASONS[name].decl; SEASON.noon = SEASONS[name].noon; snowU.value = name === 'winter' ? 1 : 0;
+  seasonNow = name; SEASON.decl = SEASONS[name].decl; SEASON.noon = SEASONS[name].noon; snowU.value = name === 'winter' ? 1 : 0; syncRoofs();
   repaintGround(); dressTrees();
   if (name !== 'winter' && weatherNow === 'snow') setWeather('clear'); else applySky(true);
   [].forEach.call($('seasons').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === name ? 'true' : 'false'); });

@@ -3,13 +3,15 @@
   "x": -316.5,
   "z": -425.1,
   "c": "f0ede3",
-  "note": "white render, set by hand"
+  "note": "white render, set by hand",
+  "plaster": true
  },
  {
   "x": -306.6,
   "z": -417.1,
   "c": "f0ede3",
-  "note": "white render, set by hand"
+  "note": "white render, set by hand",
+  "plaster": true
  },
  {
   "x": -284.4,
@@ -25,6 +27,7 @@
   "x": -297,
   "z": -392,
   "c": "f2f1ec",
-  "note": "white rendered house, seen in the aerial photo"
+  "note": "white rendered house, seen in the aerial photo",
+  "plaster": true
  }
 ]

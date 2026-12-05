@@ -313,6 +313,7 @@ for o in (json.load(open(D+'walls.json')) if os.path.exists(D+'walls.json') else
     if hit:
         d=B[hit[0]]
         if 'c' in o: d['w']=o['c']
+        if o.get('plaster'): d['f']=1      # rendered (plastered) walls instead of boards
         if 'move' in o:      # a small building the map has in the wrong place: slide it, roof and all
             mx,mz=round(o['move'][0]*10),round(o['move'][1]*10)
             d['p']=[v+(mz if i%2 else mx) for i,v in enumerate(d['p'])]

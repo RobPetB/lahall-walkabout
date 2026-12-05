@@ -669,10 +669,10 @@ W.buildings.forEach(function (b, bi) {
   var y0 = lo - 0.6, h = mean + b.h / 10, top = h;
   var base = mean + (t === 2 ? 0.12 : (t === 0 ? 0.45 : 0.3)), fh = t === 0 ? 2.65 : (t === 3 ? 3.4 : 3.0), floors = Math.max(1, Math.round((h - base) / fh));
   extrude(plainB, null, ring, base, PLINTH, y0);
-  if (t === 0) { wc = HOUSE[s % HOUSE.length]; rc = ROOF[(s >> 1) % ROOF.length]; walls(woodB, boardB, BOARD, ring, base, h, wc, 3.1, 8, floors, s % 8); }
-  else if (t === 1) { var ai = s % APT.length; wc = APT[ai]; rc = ROOF[(s >> 2) % ROOF.length]; walls(APT_BRICK[ai] ? brickB : aptB, plainB, 1, ring, base, h, wc, 3.2, 4, floors, s % 4); }
-  else if (t === 2) { wc = SHED[s % SHED.length]; rc = s % 3 ? FLAT2 : ROOF[s % ROOF.length]; walls(boardB, boardB, BOARD, ring, base, h, wc, 1e9, 1, 1, 0); }
-  else { wc = PUB[s % PUB.length]; rc = FLAT; walls(pubB, plainB, 1, ring, base, h, wc, 3.4, 4, floors, s % 4); }
+  if (t === 0) { wc = b.w ? col('#' + b.w) : HOUSE[s % HOUSE.length]; rc = ROOF[(s >> 1) % ROOF.length]; walls(woodB, boardB, BOARD, ring, base, h, wc, 3.1, 8, floors, s % 8); }
+  else if (t === 1) { var ai = s % APT.length; wc = b.w ? col('#' + b.w) : APT[ai]; rc = ROOF[(s >> 2) % ROOF.length]; walls(APT_BRICK[ai] ? brickB : aptB, plainB, 1, ring, base, h, wc, 3.2, 4, floors, s % 4); }
+  else if (t === 2) { wc = b.w ? col('#' + b.w) : SHED[s % SHED.length]; rc = s % 3 ? FLAT2 : ROOF[s % ROOF.length]; walls(boardB, boardB, BOARD, ring, base, h, wc, 1e9, 1, 1, 0); }
+  else { wc = b.w ? col('#' + b.w) : PUB[s % PUB.length]; rc = FLAT; walls(pubB, plainB, 1, ring, base, h, wc, 3.4, 4, floors, s % 4); }
   if (b.c) rc = col('#' + b.c);   /* the roof's real colour, read off the aerial photograph */
   if (b.r) {
     /* gabled roof on the footprint's bounding rectangle, eaves overhanging the walls */

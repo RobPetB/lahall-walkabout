@@ -296,6 +296,11 @@ for g,p in bl:
         n=nm(p)
         if n: d['n']=n
         B.append(d); bgeoms.append(q)
+# wall colours given by hand (data2/walls.json: a point inside the footprint and a colour), for houses someone knows
+for o in (json.load(open(D+'walls.json')) if os.path.exists(D+'walls.json') else []):
+    hit=[i for i,g in enumerate(bgeoms) if g.contains(Point(o['x'],o['z']))]
+    if hit: B[hit[0]]['w']=o['c']
+    else: print('walls.json: no building at',o,file=sys.stderr)
 W['buildings']=B
 print('buildings',len(B),'gabled',sum(1 for b in B if 'r' in b),'hipped',sum(1 for b in B if 'k' in b),'measured by laser',_nlas,'dropped as pools',_npool,file=sys.stderr)
 # ---------- trees

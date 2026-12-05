@@ -1,7 +1,7 @@
 {
  "add_buildings": [
   {
-   "note": "pool house east of the pool, 3 x 1.5 m (as stated by the owner of the map)",
+   "note": "pool house east of a pool, 3 x 1.5 m (as stated by the owner)",
    "class": "shed",
    "ring": [
     -282.78,
@@ -15,6 +15,31 @@
    ],
    "h": 2.1,
    "rise": 0.5
+  }
+ ],
+ "reshape_buildings": [
+  {
+   "x": -297,
+   "z": -392,
+   "note": "white flat-roofed house, mapped 3 m off and as the wrong shape; redrawn off the 2025 photo",
+   "ring": [
+    -303.8,
+    -402.2,
+    -299.8,
+    -400.5,
+    -290.1,
+    -396.0,
+    -294.9,
+    -387.2,
+    -304.6,
+    -391.7,
+    -303.4,
+    -394.0,
+    -307.3,
+    -396.9
+   ],
+   "h": 5.0,
+   "c": "f2f1ec"
   }
  ]
 }

@@ -231,6 +231,8 @@ HOUSE={'house','detached','semidetached_house','residential','terrace',None}
 for g,p in bl:
     for q in polys(g):
         if not BOX.contains(q.centroid): continue
+        for o in OVR.get('reshape_buildings',[]):      # an outline the map has in the wrong place or shape, redrawn off the aerial photo
+            if q.contains(Point(o['x'],o['z'])): q=Polygon([(o['ring'][i],o['ring'][i+1]) for i in range(0,len(o['ring']),2)]); p=dict(p,_h=o.get('h'),_rise=o.get('rise',0))
         q=q.simplify(0.3)
         if q.geom_type!='Polygon' or (q.area<6 and not str(p.get('id','')).startswith('override:')): continue   # specks are noise, unless someone put them there on purpose
         from shapely.geometry.polygon import orient

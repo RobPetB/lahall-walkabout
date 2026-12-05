@@ -24,6 +24,13 @@ Unlike the Claude artifact, this copy can reach the Open-Meteo weather service, 
 ## Route planner
 The Route button plans a trip between two addresses, streets or places, on foot, by car, by bike, or by train with walking at each end, and can play the trip back. Routing runs in the browser on the same road graph the traffic uses. Car trips to the Enebyberg/Ekeby corner in the south-west fail by design: those streets only connect to the rest by roads outside the mapped area.
 
+## Buildings the map lacks
+The open map misses some buildings. `data2/found.json` adds the ones the 2021 laser scan shows standing free of every mapped footprint, and that the 2025 photo confirms (20 of 92 candidates; bridges, platform roofs, buildings since pulled down and halves of houses whose mapped outline is merely displaced were dropped by eye).
+- `tools/laser_returns.py` counts single-return and multi-return pulses per square metre (roofs give one echo, trees several).
+- `tools/found_detect.py` lists the candidates; `tools/found.py` grows an outline for the accepted ones (the list `ACC` in it). Both hold paths from the machine they were run on, and must be given a world built without `found.json`.
+- `build.py` reads `found.json` like any other building; heights and roofs come from the scan. Run the aerial-photo steps again afterwards, since the building list changes.
+Not covered: anything built after 2021, and the many mapped outlines that sit a few metres off their house. Lantmäteriet's own building register (STAC `stac-vektor`, collection `byggnader`) would fix both; it needs the product switched on for the Geotorget account.
+
 ## Laser data (Lantmäteriet)
 Terrain, building heights, roof shapes and trees come from Lantmäteriet's open laser scans (product "Laserdata Nedladdning, skog", CC BY 4.0, scanned 2021).
 - Tile list: STAC API `https://api.lantmateriet.se/stac-hojd/v1`, collection `dsm-skoglig-copc`; the files on `dl1.lantmateriet.se` need a free Geotorget login (HTTP basic auth).

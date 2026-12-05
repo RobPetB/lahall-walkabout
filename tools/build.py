@@ -219,6 +219,9 @@ bl=L('building')
 OVR=json.load(open(D+'overrides.json')) if os.path.exists(D+'overrides.json') else {}
 for o in OVR.get('add_buildings',[]):
     bl.append((Polygon([(o['ring'][i],o['ring'][i+1]) for i in range(0,len(o['ring']),2)]),{'id':'override:'+o['note'],'class':o.get('class','shed'),'_h':o.get('h'),'_rise':o.get('rise',0)}))
+# buildings the open map lacks but the laser scan and the aerial photo both show (found.json, made by tools/found.py and checked by eye)
+for o in (json.load(open(D+'found.json')) if os.path.exists(D+'found.json') else []):
+    bl.append((Polygon([(o['ring'][i],o['ring'][i+1]) for i in range(0,len(o['ring']),2)]),{'id':'found:'+o['note'],'class':o.get('class','house'),'_h':o.get('h'),'_rise':o.get('rise',0)}))
 _pooltree=STRtree(poolgeoms) if poolgeoms else None
 B=[];bgeoms=[];_nlas=0;_npool=0
 OUT={'carport','garage','garages','shed','roof','shelter','parking'}

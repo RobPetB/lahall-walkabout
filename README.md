@@ -38,4 +38,13 @@ The route planner uses these timetables for departure, wait and arrival times. I
 
 ## Aerial photo
 
-The ground is Lantmäteriet's orthophoto from 31 May 2025 (0.16 m at source). `tools/orto.py` reads it over HTTP and lays it on the local grid, `tools/orto_tiles.py` cuts it into `docs/orto/` (one overview, 36 squares at 0.64 m, 132 at 0.32 m, loaded as you move), and `tools/roofs.py` reads a roof colour for each building into `data2/roofs.json`. Downloading needs a Geotorget account with the product Ortofoto Nedladdning. Winter uses the drawn map instead, and Settings has a Ground switch between the two.
+The ground is Lantmäteriet's orthophoto from 31 May 2025 (0.16 m at source). `tools/orto.py` reads it over HTTP and lays it on the local grid, `tools/orto_tiles.py` cuts it into `docs/orto/` (one overview, 36 squares at 0.64 m, 132 at 0.32 m, loaded as you move), and `tools/roofs.py` reads a roof colour for each building into `data2/roofs.json`. Downloading needs a Geotorget account with the product Ortofoto Nedladdning. Settings has a Ground switch between the photo and the drawn map.
+
+The photo is worked over before it is cut, in this order (each step is one script in `tools/`):
+
+1. `lean.py` measures how far each roof is pushed sideways in the photo (it is rectified to the ground, so roofs lean: about 5 m for the eight-storey blocks, under 1 m for most houses).
+2. `trueortho.py` paints the leaning roofs out of the ground photo and packs every roof's own picture into `docs/orto/roofs.jpg`; the page maps it onto the roof meshes. `data2/roofatlas.json` says where each roof sits in it, and is tied to the order of buildings in `world.json`: run steps 1–2 again after anything changes that list.
+3. `shade.py` lifts the photo's baked-in shadows where they fall on hard ground, and writes what is green (from the near-infrared band, `OBANDS=4 orto.py`) for the drawn map (`docs/orto/green.png`).
+4. `orto_tiles.py` cuts the result; `roofs.jpg`, `outer.jpg` and `green.png` are copied in afterwards, since it clears the folder.
+
+`docs/orto/outer.jpg` is a coarse photo of the 12 km around (`OXW=6000 OZW=6000 orto.py outer.npy 2.56`). In winter the photo stays, under a layer of snow.

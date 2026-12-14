@@ -633,8 +633,14 @@ def _fill_numbers():
         c=g.centroid; j=int(tree.nearest(c))
         if geoms_[j].distance(c)<45: houses.setdefault(names_[j],[]).append((i,c.x,c.y))
     add={}; nfit=0; nnear=0
+    # addr_ranges.json: what someone who lives there knows about a street - its first and last number and which side is odd
+    RNG={}
+    if os.path.exists(D+'addr_ranges.json'):
+        for o in json.load(open(D+'addr_ranges.json',encoding='utf-8')):
+            RNG[o['street'].lower()]=o
+            if not any(k.lower()==o['street'].lower() for k in known): known[o['street']]=[]
     for st,an in known.items():
-        key=st.lower()
+        key=st.lower(); rg=RNG.get(key)
         if key not in stg or len(set(a_[0] for a_ in an))<2: continue
         ln=linemerge(stg[key][1]) if stg[key][1].geom_type!='LineString' else stg[key][1]
         if ln.geom_type!='LineString': ln=max(ln.geoms,key=lambda q:q.length)
@@ -647,22 +653,46 @@ def _fill_numbers():
         for n_,x,z in an:
             s_,side,dist=ref(x,z)
             if dist<70 and 1<s_<ln.length-1: pts.append((n_,s_,side))
+        hs=[(i,)+ref(x,z) for i,x,z in houses.get(key,[])]
+        pre=set(); odd_side=None
+        if rg:
+            if rg.get('odd'):
+                dx,dz={'north':(0,-12),'south':(0,12),'east':(12,0),'west':(-12,0)}[rg['odd']]
+                v=[ref(q.x+dx,q.y+dz)[1] for q in (ln.interpolate(f,normalized=True) for f in (.1,.2,.3,.4,.5,.6,.7,.8,.9))]
+                odd_side=1 if sum(v)>=0 else -1
+            else:   # no side given: take it from the numbers already known
+                v=[p[2]*(1 if p[0]%2 else -1) for p in pts]
+                if not v or sum(v)==0: print('addr_ranges:',st,'needs "odd" (which side has the odd numbers)',file=sys.stderr); continue
+                odd_side=1 if sum(v)>0 else -1
+            d_=sorted(set((p[0],p[1]) for p in pts))
+            if len(set(p[0] for p in pts))>=2: fwd=d_[-1][1]>d_[0][1]
+            elif rg.get('start'):
+                a_,b_=ln.coords[0],ln.coords[-1]; fwd={'north':a_[1]<b_[1],'south':a_[1]>b_[1],'east':a_[0]>b_[0],'west':a_[0]<b_[0]}[rg['start']]
+            else: print('addr_ranges:',st,'needs "start" (which end the numbers begin at)',file=sys.stderr); continue
+            for num in (rg['from'],rg['to']):
+                if any(p[0]==num for p in pts): continue
+                sd=odd_side if num%2 else -odd_side
+                cand=[(h[1],h[0]) for h in hs if h[2]==sd and h[3]<45]+[(p[1],None) for p in pts if p[0]%2==num%2]
+                if not cand: continue
+                s_,hi_=(min(cand) if (num==rg['from'])==fwd else max(cand))
+                pts.append((num,s_,sd))
+                if hi_ is not None: add[(stg[key][0],str(num))]=(hi_,3); pre.add(hi_); nnear+=1
         if len(set(p[0] for p in pts))<2: continue
         pts.sort(); ns=[p[0] for p in pts]; ss=[p[1] for p in pts]
         # the numbers must actually run along the street: otherwise it is a loop, a branch or a mapping slip, and we leave it
         up=sum(1 for i in range(1,len(pts)) if ss[i]>ss[i-1]+1); dn=sum(1 for i in range(1,len(pts)) if ss[i]<ss[i-1]-1)
-        if min(up,dn)>0.15*max(up,dn)+0.5: continue
+        if min(up,dn)>0.15*max(up,dn)+0.5 and not rg: continue
         sideof={}
         for par in (0,1):
             v=[p[2] for p in pts if p[0]%2==par]
             if v: sideof[par]=1 if sum(v)>=0 else -1
         if len(sideof)==1: sideof[1-list(sideof)[0]]=-list(sideof.values())[0]
+        if odd_side: sideof={1:odd_side,0:-odd_side}
         if sideof[0]==sideof[1]: continue
-        hs=[(i,)+ref(x,z) for i,x,z in houses.get(key,[])]
         have=set(ns)
         for par in (0,1):
             free=[h for h in hs if h[2]==sideof[par] and h[3]<45]
-            same=[p for p in pts if p[0]%2==par]; used=set()
+            same=[p for p in pts if p[0]%2==par]; used=set(pre)
             spans=[(same[i],same[i+1]) for i in range(len(same)-1)] if len(same)>=2 else []
             done=set()
             for (n1,s1,_),(n2,s2,_) in spans:

@@ -31,6 +31,9 @@ The open map misses some buildings. `data2/found.json` adds the ones the 2021 la
 - `build.py` reads `found.json` like any other building; heights and roofs come from the scan. Run the aerial-photo steps again afterwards, since the building list changes.
 Not covered: anything built after 2021, and the many mapped outlines that sit a few metres off their house. Lantmäteriet's own building register (STAC `stac-vektor`, collection `byggnader`) would fix both; it needs the product switched on for the Geotorget account.
 
+## House numbers the map lacks
+The open map has a number for about one house in six. `build.py` fills in what it can: along a street the numbers run in order, odd on one side and even on the other, so a number missing between two known ones is given to a house standing there without an address (kind 2 when the count of houses fits the count of missing numbers exactly, kind 3 when it is placed by distance). Search shows these as "Address, estimated". Streets with fewer than two known numbers get nothing. Lantmäteriet's own address register is not open to a private project like this one (application refused, December 2026).
+
 ## Laser data (Lantmäteriet)
 Terrain, building heights, roof shapes and trees come from Lantmäteriet's open laser scans (product "Laserdata Nedladdning, skog", CC BY 4.0, scanned 2021).
 - Tile list: STAC API `https://api.lantmateriet.se/stac-hojd/v1`, collection `dsm-skoglig-copc`; the files on `dl1.lantmateriet.se` need a free Geotorget login (HTTP basic auth).

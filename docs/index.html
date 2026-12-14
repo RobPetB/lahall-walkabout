@@ -1938,7 +1938,7 @@ var searchFind = null;
   function norm(t) { return t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim(); }
   var idx = [], byStreet = {};
   (W.addr || []).forEach(function (a) {
-    var e = { t: a[0] + ' ' + a[1], x: a[2], z: a[3], kind: a[4] ? 'Address, business listing' : 'Address', rank: 0, num: parseInt(a[1], 10), street: norm(a[0]), lift: 0 };
+    var e = { t: a[0] + ' ' + a[1], x: a[2], z: a[3], kind: a[4] >= 2 ? 'Address, estimated' : a[4] ? 'Address, business listing' : 'Address', rank: 0, num: parseInt(a[1], 10), street: norm(a[0]), lift: 0 };
     e.n = norm(e.t); idx.push(e); (byStreet[e.street] || (byStreet[e.street] = [])).push(e);
   });
   var acc = {};
@@ -2004,7 +2004,7 @@ var searchFind = null;
       if (e.note) { li.className = 'note'; li.textContent = e.note; }
       else {
         li.setAttribute('role', 'option'); li.id = 'hit' + i; li.setAttribute('aria-selected', 'false');
-        var a = document.createElement('span'), b = document.createElement('small'); a.textContent = e.t; b.textContent = T(e.kind, { 'Address': 'Adress', 'Address, business listing': 'Adress, företagsregister', 'Street': 'Gata', 'Place': 'Plats', 'Coordinates': 'Koordinater', 'Estimated position': 'Uppskattat läge' }[e.kind]); li.appendChild(a); li.appendChild(b);
+        var a = document.createElement('span'), b = document.createElement('small'); a.textContent = e.t; b.textContent = T(e.kind, { 'Address': 'Adress', 'Address, business listing': 'Adress, företagsregister', 'Address, estimated': 'Adress, uppskattad', 'Street': 'Gata', 'Place': 'Plats', 'Coordinates': 'Koordinater', 'Estimated position': 'Uppskattat läge' }[e.kind]); li.appendChild(a); li.appendChild(b);
         li.addEventListener('pointerdown', function (ev) { ev.preventDefault(); pick(i); });
       }
       box.appendChild(li);

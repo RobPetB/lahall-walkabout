@@ -611,6 +611,80 @@ for f in json.load(open(D+'place2.json'))['features']:
     k=(stg[key][0],m.group(2)+m.group(3).upper())
     if k in A and A[k][0][2]==0: continue
     A.setdefault(k,[]).append((x,z,1))
+# ---------- house numbers the open map lacks, worked out from the ones it has
+# Along a street the numbers run in order, odd on one side and even on the other. Between two known numbers the missing
+# ones are given to the houses that stand there without an address: one each, in order, when the count fits exactly
+# (kind 2), otherwise the house nearest to where the number would fall by distance (kind 3). A number with no house to
+# take it is left out. These are estimates, and the page says so.
+from shapely.ops import linemerge
+def _fill_numbers():
+    known={}
+    for (st,num),v in A.items():
+        m=re.match(r'(\d+)',num)
+        if m: known.setdefault(st,[]).append((int(m.group(1)),statistics.median(a[0] for a in v),statistics.median(a[1] for a in v)))
+    names_=sorted(stg); geoms_=[stg[k][1] for k in names_]; tree=STRtree(geoms_)
+    taken=[False]*len(bgeoms); atree=STRtree(bgeoms); houses={}
+    for (st,num),v in A.items():
+        for a_ in v:
+            for i in atree.query(Point(a_[0],a_[1]).buffer(6)):
+                if bgeoms[int(i)].distance(Point(a_[0],a_[1]))<6: taken[int(i)]=True
+    for i,(d,g) in enumerate(zip(B,bgeoms)):
+        if d['t'] not in (0,1) or g.area<45 or taken[i]: continue
+        c=g.centroid; j=int(tree.nearest(c))
+        if geoms_[j].distance(c)<45: houses.setdefault(names_[j],[]).append((i,c.x,c.y))
+    add={}; nfit=0; nnear=0
+    for st,an in known.items():
+        key=st.lower()
+        if key not in stg or len(set(a_[0] for a_ in an))<2: continue
+        ln=linemerge(stg[key][1]) if stg[key][1].geom_type!='LineString' else stg[key][1]
+        if ln.geom_type!='LineString': ln=max(ln.geoms,key=lambda q:q.length)
+        if ln.length<40: continue
+        def ref(x,z):
+            p=Point(x,z); s_=ln.project(p); q=ln.interpolate(s_); q2=ln.interpolate(min(ln.length,s_+1.0)); q1=ln.interpolate(max(0,s_-1.0))
+            side=1 if (q2.x-q1.x)*(z-q.y)-(q2.y-q1.y)*(x-q.x)>0 else -1
+            return s_,side,p.distance(q)
+        pts=[]
+        for n_,x,z in an:
+            s_,side,dist=ref(x,z)
+            if dist<70 and 1<s_<ln.length-1: pts.append((n_,s_,side))
+        if len(set(p[0] for p in pts))<2: continue
+        pts.sort(); ns=[p[0] for p in pts]; ss=[p[1] for p in pts]
+        # the numbers must actually run along the street: otherwise it is a loop, a branch or a mapping slip, and we leave it
+        up=sum(1 for i in range(1,len(pts)) if ss[i]>ss[i-1]+1); dn=sum(1 for i in range(1,len(pts)) if ss[i]<ss[i-1]-1)
+        if min(up,dn)>0.15*max(up,dn)+0.5: continue
+        sideof={}
+        for par in (0,1):
+            v=[p[2] for p in pts if p[0]%2==par]
+            if v: sideof[par]=1 if sum(v)>=0 else -1
+        if len(sideof)==1: sideof[1-list(sideof)[0]]=-list(sideof.values())[0]
+        if sideof[0]==sideof[1]: continue
+        hs=[(i,)+ref(x,z) for i,x,z in houses.get(key,[])]
+        have=set(ns)
+        for par in (0,1):
+            free=[h for h in hs if h[2]==sideof[par] and h[3]<45]
+            same=[p for p in pts if p[0]%2==par]; used=set()
+            spans=[(same[i],same[i+1]) for i in range(len(same)-1)] if len(same)>=2 else []
+            done=set()
+            for (n1,s1,_),(n2,s2,_) in spans:
+                miss=[n_ for n_ in range(n1+2,n2,2) if n_ not in have]
+                if not miss: continue
+                lo,hi=min(s1,s2)+4,max(s1,s2)-4
+                between=sorted([h for h in free if lo<h[1]<hi and h[0] not in used],key=lambda h:h[1],reverse=s2<s1)
+                if len(between)==len(miss):
+                    for n_,h in zip(miss,between): add[(stg[key][0],str(n_))]=(h[0],2); used.add(h[0]); done.add(n_); nfit+=1
+            import numpy as _np
+            lo_n,hi_n=min(ns),max(ns); order=_np.argsort(ns)
+            for n_ in range(lo_n+1,hi_n):
+                if n_%2!=par or n_ in have or n_ in done: continue
+                s_=float(_np.interp(n_,_np.array(ns)[order],_np.array(ss)[order]))
+                cand=[h for h in free if h[0] not in used and abs(h[1]-s_)<22]
+                if not cand: continue
+                h=min(cand,key=lambda h:abs(h[1]-s_)); add[(stg[key][0],str(n_))]=(h[0],3); used.add(h[0]); nnear+=1
+    for k,(i,kind) in add.items():
+        if k not in A:
+            c=bgeoms[i].centroid; A[k]=[(c.x,c.y,kind)]
+    print('house numbers filled in:',nfit,'where the count fits,',nnear,'by distance',file=sys.stderr)
+_fill_numbers()
 out=[]
 for (st,num),v in A.items():
     out.append([st,num,round(statistics.median(a[0] for a in v)),round(statistics.median(a[1] for a in v)),v[0][2]])

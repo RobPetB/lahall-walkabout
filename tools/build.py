@@ -622,7 +622,7 @@ for f in json.load(open(D+'place2.json'))['features']:
 # ones are given to the houses that stand there without an address: one each, in order, when the count fits exactly
 # (kind 2), otherwise the house nearest to where the number would fall by distance (kind 3). A number with no house to
 # take it is left out. These are estimates, and the page says so.
-from shapely.ops import linemerge
+from shapely.ops import linemerge, nearest_points
 def _fill_numbers():
     known={}
     for (st,num),v in A.items():
@@ -661,7 +661,19 @@ def _fill_numbers():
             if dist<70 and 1<s_<ln.length-1: pts.append((n_,s_,side))
         hs=[(i,)+ref(x,z) for i,x,z in houses.get(key,[])]
         pre=set(); odd_side=None
-        if rg:
+        if rg and rg.get('junction'):
+            # counted from a junction: the first odd and the first even number, and which side is odd when walking away from it
+            oth=stg.get(rg['junction'].lower())
+            if not oth: print('addr_ranges:',st,'junction street not found',file=sys.stderr); continue
+            sj=ln.project(nearest_points(ln,oth[1])[0]); up_=sj<ln.length/2
+            odd_side=(1 if up_ else -1)*(1 if rg['odd']=='right' else -1)
+            for num in (rg.get('first_odd'),rg.get('first_even')):
+                if num is None or any(p[0]==num for p in pts): continue
+                sd=odd_side if num%2 else -odd_side
+                cand=[(abs(h[1]-sj),h[1],h[0]) for h in hs if h[2]==sd and h[3]<45]
+                if not cand: continue
+                _,s_,hi_=min(cand); pts.append((num,s_,sd)); add[(stg[key][0],str(num))]=(hi_,3); pre.add(hi_); nnear+=1
+        elif rg:
             if rg.get('odd'):
                 dx,dz={'north':(0,-12),'south':(0,12),'east':(12,0),'west':(-12,0)}[rg['odd']]
                 v=[ref(q.x+dx,q.y+dz)[1] for q in (ln.interpolate(f,normalized=True) for f in (.1,.2,.3,.4,.5,.6,.7,.8,.9))]
@@ -712,6 +724,7 @@ def _fill_numbers():
             lo_n,hi_n=min(ns),max(ns); order=_np.argsort(ns)
             for n_ in range(lo_n+1,hi_n):
                 if n_%2!=par or n_ in have or n_ in done: continue
+                if rg and rg.get('junction') and n_>(rg.get('first_odd' if par else 'first_even') or 1e9): continue
                 s_=float(_np.interp(n_,_np.array(ns)[order],_np.array(ss)[order]))
                 cand=[h for h in free if h[0] not in used and abs(h[1]-s_)<22]
                 if not cand: continue

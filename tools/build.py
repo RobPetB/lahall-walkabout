@@ -599,6 +599,12 @@ for l in [(k,x) for dd in sorted(set(['../data/',D])) for k in ('node','way') if
         x,z=proj(r['lon'],r['lat'])
         if BOX.contains(Point(x,z)): A.setdefault((t['addr:street'].strip(),t['addr:housenumber'].upper().replace(' ','')),[]).append((x,z,0))
 n_osm=len(A)
+# addr_read.json: numbers a resident has read off a map, house by house. They count as known, like the open map's own.
+n_read=0
+if os.path.exists(D+'addr_read.json'):
+    for o in json.load(open(D+'addr_read.json',encoding='utf-8')):
+        k=(stg[o['street'].lower()][0] if o['street'].lower() in stg else o['street'],o['number'])
+        if k not in A: A[k]=[(o['x'],o['z'],0)]; n_read+=1
 for f in json.load(open(D+'place2.json'))['features']:
     ad=(f['properties'].get('addresses') or [{}])[0].get('freeform') or ''
     m=re.match(r'^\s*([^\d,]+?)\s+(\d+)\s?([A-Za-z]?)\s*(,|$)',ad)
@@ -720,7 +726,7 @@ for (st,num),v in A.items():
     out.append([st,num,round(statistics.median(a[0] for a in v)),round(statistics.median(a[1] for a in v)),v[0][2]])
 out.sort(key=lambda a:(a[0],int(re.match(r'\d+',a[1]).group()) if re.match(r'\d+',a[1]) else 0,a[1]))
 W['addr']=out
-print('addresses',len(out),'osm',n_osm,'streets with numbers',len(set(a[0] for a in out)),'of',len(names),file=sys.stderr)
+print('addresses',len(out),'osm',n_osm,'read',n_read,'streets with numbers',len(set(a[0] for a in out)),'of',len(names),file=sys.stderr)
 W['meta']={'lat0':LAT0,'lon0':LON0,'mx':MX,'mz':MZ,'xw':XW,'zw':ZW,'laser':1 if LAS else 0}
 if os.path.exists(D+'sat.json'): W['sat']=json.load(open(D+'sat.json'))   # satellite colour for the ground, see sat.py
 _om=os.path.join(D,'..','docs','orto','meta.json')

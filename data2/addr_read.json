@@ -1,0 +1,782 @@
+[
+{
+"street": "Skogsvägen",
+"number": "40",
+"x": -461.9,
+"z": -597.1
+},
+{
+"street": "Skogsvägen",
+"number": "38",
+"x": -472.9,
+"z": -574.7
+},
+{
+"street": "Skogsvägen",
+"number": "38A",
+"x": -448.7,
+"z": -564.3
+},
+{
+"street": "Skogsvägen",
+"number": "34",
+"x": -385.2,
+"z": -553.3
+},
+{
+"street": "Skogsvägen",
+"number": "32",
+"x": -351.1,
+"z": -543.8
+},
+{
+"street": "Skogsvägen",
+"number": "30",
+"x": -316.0,
+"z": -526.3
+},
+{
+"street": "Skogsvägen",
+"number": "28",
+"x": -297.8,
+"z": -487.9
+},
+{
+"street": "Skogsvägen",
+"number": "26",
+"x": -273.2,
+"z": -458.5
+},
+{
+"street": "Skogsvägen",
+"number": "24",
+"x": -252.9,
+"z": -437.0
+},
+{
+"street": "Skogsvägen",
+"number": "22",
+"x": -230.4,
+"z": -417.6
+},
+{
+"street": "Skogsvägen",
+"number": "20",
+"x": -202.5,
+"z": -407.4
+},
+{
+"street": "Skogsvägen",
+"number": "16",
+"x": -155.0,
+"z": -360.7
+},
+{
+"street": "Skogsvägen",
+"number": "14",
+"x": -131.0,
+"z": -356.1
+},
+{
+"street": "Skogsvägen",
+"number": "12",
+"x": -92.2,
+"z": -347.4
+},
+{
+"street": "Skogsvägen",
+"number": "12A",
+"x": -107.9,
+"z": -328.5
+},
+{
+"street": "Skogsvägen",
+"number": "10",
+"x": -69.0,
+"z": -314.7
+},
+{
+"street": "Skogsvägen",
+"number": "6",
+"x": -31.4,
+"z": -270.4
+},
+{
+"street": "Skogsvägen",
+"number": "4",
+"x": -11.8,
+"z": -240.6
+},
+{
+"street": "Skogsvägen",
+"number": "2A",
+"x": -2.8,
+"z": -212.0
+},
+{
+"street": "Skogsvägen",
+"number": "2",
+"x": 22.0,
+"z": -194.5
+},
+{
+"street": "Skogsvägen",
+"number": "37",
+"x": -479.4,
+"z": -511.0
+},
+{
+"street": "Skogsvägen",
+"number": "35",
+"x": -439.9,
+"z": -513.5
+},
+{
+"street": "Skogsvägen",
+"number": "35A",
+"x": -459.8,
+"z": -486.7
+},
+{
+"street": "Skogsvägen",
+"number": "33",
+"x": -393.5,
+"z": -518.9
+},
+{
+"street": "Skogsvägen",
+"number": "31",
+"x": -369.1,
+"z": -513.8
+},
+{
+"street": "Skogsvägen",
+"number": "29",
+"x": -336.6,
+"z": -490.5
+},
+{
+"street": "Skogsvägen",
+"number": "27",
+"x": -328.4,
+"z": -457.4
+},
+{
+"street": "Skogsvägen",
+"number": "25",
+"x": -316.5,
+"z": -425.1
+},
+{
+"street": "Skogsvägen",
+"number": "23",
+"x": -278.7,
+"z": -413.9
+},
+{
+"street": "Skogsvägen",
+"number": "21A",
+"x": -251.8,
+"z": -393.0
+},
+{
+"street": "Skogsvägen",
+"number": "21",
+"x": -280.4,
+"z": -373.3
+},
+{
+"street": "Skogsvägen",
+"number": "19A",
+"x": -233.5,
+"z": -366.7
+},
+{
+"street": "Skogsvägen",
+"number": "19",
+"x": -250.7,
+"z": -345.8
+},
+{
+"street": "Skogsvägen",
+"number": "17",
+"x": -208.7,
+"z": -344.4
+},
+{
+"street": "Skogsvägen",
+"number": "11",
+"x": -142.6,
+"z": -290.3
+},
+{
+"street": "Skogsvägen",
+"number": "11A",
+"x": -156.8,
+"z": -260.6
+},
+{
+"street": "Skogsvägen",
+"number": "9",
+"x": -121.8,
+"z": -271.6
+},
+{
+"street": "Skogsvägen",
+"number": "9A",
+"x": -140.6,
+"z": -248.7
+},
+{
+"street": "Skogsvägen",
+"number": "7",
+"x": -98.1,
+"z": -253.6
+},
+{
+"street": "Skogsvägen",
+"number": "7A",
+"x": -117.1,
+"z": -228.3
+},
+{
+"street": "Skogsvägen",
+"number": "5",
+"x": -70.3,
+"z": -233.0
+},
+{
+"street": "Skogsvägen",
+"number": "5A",
+"x": -90.1,
+"z": -214.2
+},
+{
+"street": "Skogsvägen",
+"number": "3",
+"x": -46.0,
+"z": -216.6
+},
+{
+"street": "Skogsvägen",
+"number": "3A",
+"x": -62.1,
+"z": -195.7
+},
+{
+"street": "Skogsvägen",
+"number": "1A",
+"x": -25.8,
+"z": -190.4
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "27A",
+"x": -396.0,
+"z": -625.9
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "25A",
+"x": -419.0,
+"z": -609.5
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "25",
+"x": -424.2,
+"z": -589.3
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "23",
+"x": -421.9,
+"z": -557.0
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "24",
+"x": -376.0,
+"z": -580.1
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "26",
+"x": -358.6,
+"z": -610.4
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "19",
+"x": -440.8,
+"z": -478.3
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "18",
+"x": -378.9,
+"z": -481.1
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "17",
+"x": -434.1,
+"z": -439.3
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "16A",
+"x": -403.2,
+"z": -464.0
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "16",
+"x": -397.9,
+"z": -442.7
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "14",
+"x": -376.1,
+"z": -421.7
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "12",
+"x": -353.2,
+"z": -402.8
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "10",
+"x": -333.2,
+"z": -380.0
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "8",
+"x": -315.1,
+"z": -355.6
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "6",
+"x": -300.2,
+"z": -328.5
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "13",
+"x": -420.1,
+"z": -403.7
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "11",
+"x": -397.0,
+"z": -385.1
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "9",
+"x": -377.8,
+"z": -364.4
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "7",
+"x": -357.0,
+"z": -338.8
+},
+{
+"street": "Kvarntorpsvägen",
+"number": "5",
+"x": -347.3,
+"z": -309.2
+},
+{
+"street": "Studievägen",
+"number": "8",
+"x": -485.2,
+"z": -488.8
+},
+{
+"street": "Studievägen",
+"number": "6",
+"x": -494.1,
+"z": -440.2
+},
+{
+"street": "Studievägen",
+"number": "4",
+"x": -492.3,
+"z": -410.9
+},
+{
+"street": "Sågtorpsvägen",
+"number": "47A",
+"x": -466.9,
+"z": -634.1
+},
+{
+"street": "Sågtorpsvägen",
+"number": "43B",
+"x": -425.3,
+"z": -644.8
+},
+{
+"street": "Sågtorpsvägen",
+"number": "41B",
+"x": -380.4,
+"z": -644.6
+},
+{
+"street": "Sågtorpsvägen",
+"number": "37",
+"x": -333.3,
+"z": -587.4
+},
+{
+"street": "Sågtorpsvägen",
+"number": "37A",
+"x": -348.0,
+"z": -571.1
+},
+{
+"street": "Sågtorpsvägen",
+"number": "35A",
+"x": -302.4,
+"z": -573.0
+},
+{
+"street": "Sågtorpsvägen",
+"number": "35",
+"x": -287.6,
+"z": -550.4
+},
+{
+"street": "Sågtorpsvägen",
+"number": "33",
+"x": -264.6,
+"z": -539.5
+},
+{
+"street": "Sågtorpsvägen",
+"number": "31",
+"x": -238.7,
+"z": -503.7
+},
+{
+"street": "Sågtorpsvägen",
+"number": "29",
+"x": -215.1,
+"z": -483.0
+},
+{
+"street": "Sågtorpsvägen",
+"number": "25",
+"x": -161.3,
+"z": -448.0
+},
+{
+"street": "Sågtorpsvägen",
+"number": "21A",
+"x": -82.3,
+"z": -423.1
+},
+{
+"street": "Sågtorpsvägen",
+"number": "21",
+"x": -96.2,
+"z": -401.6
+},
+{
+"street": "Sågtorpsvägen",
+"number": "19",
+"x": -50.5,
+"z": -405.8
+},
+{
+"street": "Sågtorpsvägen",
+"number": "19A",
+"x": -65.1,
+"z": -373.3
+},
+{
+"street": "Sågtorpsvägen",
+"number": "17A",
+"x": -40.5,
+"z": -349.8
+},
+{
+"street": "Sågtorpsvägen",
+"number": "32B",
+"x": -249.8,
+"z": -594.9
+},
+{
+"street": "Sågtorpsvägen",
+"number": "22C",
+"x": -198.3,
+"z": -554.5
+},
+{
+"street": "Sågtorpsvägen",
+"number": "22A",
+"x": -178.1,
+"z": -541.1
+},
+{
+"street": "Tibblevägen",
+"number": "35D",
+"x": -161.7,
+"z": -525.3
+},
+{
+"street": "Tibblevägen",
+"number": "35B",
+"x": -138.1,
+"z": -509.5
+},
+{
+"street": "Tibblevägen",
+"number": "35A",
+"x": -120.1,
+"z": -495.2
+},
+{
+"street": "Tibblevägen",
+"number": "37A",
+"x": -97.6,
+"z": -523.3
+},
+{
+"street": "Tibblevägen",
+"number": "37B",
+"x": -87.4,
+"z": -534.8
+},
+{
+"street": "Tibblevägen",
+"number": "37C",
+"x": -77.0,
+"z": -546.5
+},
+{
+"street": "Tibblevägen",
+"number": "37E",
+"x": -94.1,
+"z": -562.4
+},
+{
+"street": "Tibblevägen",
+"number": "37F",
+"x": -108.8,
+"z": -545.9
+},
+{
+"street": "Tibblevägen",
+"number": "37H",
+"x": -120.0,
+"z": -533.3
+},
+{
+"street": "Tibblevägen",
+"number": "39B",
+"x": -155.0,
+"z": -570.8
+},
+{
+"street": "Tibblevägen",
+"number": "39D",
+"x": -140.2,
+"z": -586.7
+},
+{
+"street": "Tibblevägen",
+"number": "39E",
+"x": -128.3,
+"z": -599.4
+},
+{
+"street": "Tibblevägen",
+"number": "41B",
+"x": -114.6,
+"z": -617.3
+},
+{
+"street": "Tibblevägen",
+"number": "41E",
+"x": -93.0,
+"z": -599.6
+},
+{
+"street": "Tibblevägen",
+"number": "41F",
+"x": -71.7,
+"z": -581.7
+},
+{
+"street": "Tibblevägen",
+"number": "41H",
+"x": -55.0,
+"z": -565.8
+},
+{
+"street": "Tibblevägen",
+"number": "31",
+"x": -182.9,
+"z": -394.0
+},
+{
+"street": "Tibblevägen",
+"number": "31A",
+"x": -186.3,
+"z": -435.7
+},
+{
+"street": "Tibblevägen",
+"number": "34A",
+"x": -125.0,
+"z": -433.6
+},
+{
+"street": "Tibblevägen",
+"number": "34",
+"x": -134.2,
+"z": -416.9
+},
+{
+"street": "Tibblevägen",
+"number": "32A",
+"x": -136.5,
+"z": -386.5
+},
+{
+"street": "Tibblevägen",
+"number": "30",
+"x": -172.1,
+"z": -313.9
+},
+{
+"street": "Tibblevägen",
+"number": "27",
+"x": -263.4,
+"z": -322.9
+},
+{
+"street": "Tibblevägen",
+"number": "27A",
+"x": -239.5,
+"z": -315.6
+},
+{
+"street": "Tibblevägen",
+"number": "26",
+"x": -223.0,
+"z": -241.6
+},
+{
+"street": "Tibblevägen",
+"number": "26A",
+"x": -219.9,
+"z": -264.5
+},
+{
+"street": "Tibblevägen",
+"number": "23",
+"x": -269.6,
+"z": -249.2
+},
+{
+"street": "Tibblevägen",
+"number": "25",
+"x": -259.0,
+"z": -280.8
+},
+{
+"street": "Lyckostigen",
+"number": "13",
+"x": 30.1,
+"z": -244.2
+},
+{
+"street": "Lyckostigen",
+"number": "16",
+"x": 65.4,
+"z": -237.4
+},
+{
+"street": "Lyckostigen",
+"number": "18",
+"x": 66.8,
+"z": -281.6
+},
+{
+"street": "Lyckostigen",
+"number": "14",
+"x": 91.6,
+"z": -191.1
+},
+{
+"street": "Lyckostigen",
+"number": "12A",
+"x": 57.5,
+"z": -172.3
+},
+{
+"street": "Lyckostigen",
+"number": "12",
+"x": 81.6,
+"z": -153.9
+},
+{
+"street": "Lyckostigen",
+"number": "10A",
+"x": 32.7,
+"z": -138.3
+},
+{
+"street": "Lahällsvägen",
+"number": "26",
+"x": -238.9,
+"z": -209.4
+},
+{
+"street": "Lahällsvägen",
+"number": "24A",
+"x": -203.2,
+"z": -205.5
+},
+{
+"street": "Lahällsvägen",
+"number": "22",
+"x": -172.7,
+"z": -195.6
+},
+{
+"street": "Lahällsvägen",
+"number": "20A",
+"x": -151.6,
+"z": -176.1
+},
+{
+"street": "Lahällsvägen",
+"number": "18",
+"x": -111.1,
+"z": -176.5
+},
+{
+"street": "Lahällsvägen",
+"number": "18A",
+"x": -124.5,
+"z": -157.0
+},
+{
+"street": "Lahällsvägen",
+"number": "16",
+"x": -93.4,
+"z": -145.5
+}
+]

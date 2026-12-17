@@ -220,6 +220,14 @@ body { background: var(--sky); color: var(--panel-fg); font-family: var(--font-s
           <button type="button" class="tool" id="rclose">Close</button>
         </div>
       </div>
+      <div class="scenewrap">
+        <button type="button" class="tool" id="gps" aria-pressed="false" aria-controls="gpsp">My position</button>
+        <div class="panel scene" id="gpsp" hidden>
+          <span id="gpsnote" class="livenote" role="status"></span>
+          <button type="button" class="tool" id="gpsfollow" aria-pressed="true">Follow me: on</button>
+          <button type="button" class="tool" id="gpsoff">Stop</button>
+        </div>
+      </div>
       <div class="search">
         <input class="tool" id="q" type="search" placeholder="Address, street or place" autocomplete="off" spellcheck="false"
           role="combobox" aria-expanded="false" aria-controls="hits" aria-label="Go to an address, street, place or coordinates">
@@ -1931,6 +1939,51 @@ function goTo(x, z, close) {
   else { setMode('fly'); me.x = x - (close ? 38 : 70); me.z = z + (close ? 60 : 110); me.y = hAt(x, z) + (close ? 42 : 75); me.yaw = Math.atan2(-70, 110) + Math.PI; me.yaw = Math.atan2(-(x - me.x), -(z - me.z)); me.pitch = -0.5; }
 }
 
+/* ---------- my position: the device's own GPS, drawn on this screen only. Nothing is sent or stored. ---------- */
+var gps = (function () {
+  var watch = null, follow = true, last = null, first = true;
+  var g = new THREE.Group();
+  var dot = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 12), new THREE.MeshBasicMaterial({ color: '#1a73e8' })); dot.position.y = 1.8;
+  var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 30, 6), new THREE.MeshBasicMaterial({ color: '#1a73e8', transparent: true, opacity: 0.55 })); stem.position.y = 16;
+  var ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48), new THREE.MeshBasicMaterial({ color: '#1a73e8', transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.4;
+  var disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: '#1a73e8', transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.35;
+  g.add(dot); g.add(stem); g.add(ring); g.add(disc); g.visible = false; scene.add(g);
+  function note(t) { $('gpsnote').textContent = t; }
+  function label() {
+    $('gps').textContent = T('My position', 'Min position');
+    $('gpsfollow').textContent = follow ? T('Follow me: on', 'Följ mig: på') : T('Follow me: off', 'Följ mig: av');
+    $('gpsoff').textContent = T('Stop', 'Stäng av');
+    if (last) show(last);
+  }
+  function show(c) {
+    var x = (c.longitude - M.lon0) * M.mx, z = -(c.latitude - M.lat0) * M.mz, acc = Math.max(2, Math.min(c.accuracy || 10, 300));
+    if (Math.abs(x) > XW || Math.abs(z) > ZW) { g.visible = false; note(T('You are outside the model, so there is nothing to show. Your position stays on this device.', 'Du är utanför modellen, så det finns inget att visa. Positionen stannar i din enhet.')); return; }
+    g.position.set(x, hAt(x, z), z); ring.scale.set(acc, acc, 1); disc.scale.set(acc, acc, 1); g.visible = true;
+    note(T('Accurate to about ' + Math.round(acc) + ' m. Only you see this: the position stays on this device.', 'Noggrannhet ungefär ' + Math.round(acc) + ' m. Bara du ser detta: positionen stannar i din enhet.'));
+    if (first || follow) { goTo(x, z, true); first = false; }
+  }
+  function stop() {
+    if (watch !== null) navigator.geolocation.clearWatch(watch);
+    watch = null; last = null; first = true; g.visible = false; $('gpsp').hidden = true; $('gps').setAttribute('aria-pressed', 'false');
+  }
+  function start() {
+    $('gpsp').hidden = false; $('gps').setAttribute('aria-pressed', 'true');
+    if (!navigator.geolocation) { note(T('This browser cannot give a position.', 'Den här webbläsaren kan inte ge någon position.')); return; }
+    note(T('Waiting for a position…', 'Väntar på position…'));
+    try {
+      watch = navigator.geolocation.watchPosition(function (p) { last = p.coords; show(last); }, function (e) {
+        g.visible = false;
+        note(e.code === 1 ? T('Position is not allowed here. If this page is shown inside another page, open the stand-alone version, and allow position when the browser asks.', 'Position är inte tillåten här. Om sidan visas inbäddad i en annan sida: öppna den fristående versionen, och tillåt position när webbläsaren frågar.')
+          : T('No position right now. It works best outdoors.', 'Ingen position just nu. Det fungerar bäst utomhus.'));
+      }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    } catch (e) { note(T('Position is not allowed here.', 'Position är inte tillåten här.')); }
+  }
+  $('gps').addEventListener('click', function () { if ($('gpsp').hidden) start(); else stop(); });
+  $('gpsoff').addEventListener('click', stop);
+  $('gpsfollow').addEventListener('click', function () { follow = !follow; this.setAttribute('aria-pressed', String(follow)); label(); });
+  return { relabel: label };
+})();
+
 var searchFind = null;
 /* ---------- search: addresses, streets, places, coordinates ---------- */
 (function () {
@@ -2615,7 +2668,7 @@ function applyLang() {
   STATIC_HTML.forEach(function (r) { var e = document.querySelector(r[0]); if (e) e.innerHTML = T(r[1], r[2]); });
   PLACEHOLDERS.forEach(function (r) { var e = document.querySelector(r[0]); if (e) e.setAttribute('placeholder', T(r[1], r[2])); });
   $('snd').textContent = sound.isOn() ? T('Sound on', 'Ljud på') : T('Sound off', 'Ljud av');
-  journey.relabel(); quality.set(quality.state()[0]); lastStreet = null; hud();
+  gps.relabel(); journey.relabel(); quality.set(quality.state()[0]); lastStreet = null; hud();
 }
 $('lang').addEventListener('click', function () { LANG = LANG === 'sv' ? 'en' : 'sv'; try { localStorage.setItem('lahall-lang', LANG); } catch (e) {} applyLang(); });
 applyLang();

@@ -1944,9 +1944,12 @@ var gps = (function () {
   var g = new THREE.Group();
   var dot = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 12), new THREE.MeshBasicMaterial({ color: '#1a73e8' })); dot.position.y = 1.8;
   var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 30, 6), new THREE.MeshBasicMaterial({ color: '#1a73e8', transparent: true, opacity: 0.55 })); stem.position.y = 16;
-  var ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48), new THREE.MeshBasicMaterial({ color: '#1a73e8', transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.4;
-  var disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: '#1a73e8', transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.35;
-  g.add(dot); g.add(stem); g.add(ring); g.add(disc); g.visible = false; scene.add(g);
+  /* the accuracy ring is drawn on top of everything, so sloping ground, roofs and trees cannot hide it */
+  function flat(geo, color, opacity, order) { var m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: opacity, side: THREE.DoubleSide, depthWrite: false, depthTest: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.6; m.renderOrder = order; return m; }
+  var disc = flat(new THREE.CircleGeometry(1, 64), '#1a73e8', 0.22, 996);
+  var halo = flat(new THREE.RingGeometry(0.8, 1.06, 64), '#ffffff', 0.9, 997);
+  var ring = flat(new THREE.RingGeometry(0.86, 1, 64), '#1a73e8', 1, 998);
+  g.add(dot); g.add(stem); g.add(disc); g.add(halo); g.add(ring); g.visible = false; scene.add(g);
   function note(t) { $('gpsnote').textContent = t; }
   function label() {
     $('gps').textContent = T('My position', 'Min position');
@@ -1957,7 +1960,7 @@ var gps = (function () {
   function show(c) {
     var x = (c.longitude - M.lon0) * M.mx, z = -(c.latitude - M.lat0) * M.mz, acc = Math.max(2, Math.min(c.accuracy || 10, 300));
     if (Math.abs(x) > XW || Math.abs(z) > ZW) { g.visible = false; note(T('You are outside the model, so there is nothing to show. Your position stays on this device.', 'Du är utanför modellen, så det finns inget att visa. Positionen stannar i din enhet.')); return; }
-    g.position.set(x, hAt(x, z), z); ring.scale.set(acc, acc, 1); disc.scale.set(acc, acc, 1); g.visible = true;
+    g.position.set(x, hAt(x, z), z); var rr = Math.max(acc, 5); ring.scale.set(rr, rr, 1); halo.scale.set(rr, rr, 1); disc.scale.set(rr, rr, 1); g.visible = true;
     note(T('Accurate to about ' + Math.round(acc) + ' m. Only you see this: the position stays on this device.', 'Noggrannhet ungefär ' + Math.round(acc) + ' m. Bara du ser detta: positionen stannar i din enhet.'));
     if (first || follow) { goTo(x, z, true); first = false; }
   }

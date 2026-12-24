@@ -74,3 +74,9 @@ The Past button lays an older aerial photo on the ground: 1958, 1971, 1995, 2005
 
 The photos are Lantmäteriet's orthophotos, fetched with `tools/orto.py` (set `OCOLL` to the collection, for example `orto-historiska-1940-1959`) at 0.64 m and cut by `tools/orto_years.py` into `docs/orto/yYEAR/`. The three oldest are black and white. For 1995 and 2005 the source gives only the year, not the day.
 
+## Home before dark
+
+The Game button starts a small game. You get off the train at Lahäll station at sunset and walk home, to a random address or one you type, while seventy of the dead patrol the streets between. There is nothing to shoot with. You sneak (C), run while your breath lasts (Shift), put a house between you and them, or pick up one of two bikes.
+
+They hear you by how fast you move and see about fifty metres at dusk, thirty in the dark, when they also get faster than a walk. Houses block their sight; hedges and trees do not. An address you type stays in the page and is not saved or sent anywhere.
+

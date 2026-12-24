@@ -67,3 +67,10 @@ The photo is worked over before it is cut, in this order (each step is one scrip
 The Sun button measures direct sun at one spot. Put the white ring on a terrace, a lawn or a roof and measure: the panel shows hours of sun per day for the 15th of each month, and when in the day the spot is lit. Picking a month also moves the model's sun to that date, so the cast shadows match.
 
 The sun's path is computed for Täby (declination and equation of time, summer time April to October). A spot is in shade when terrain, a building or a tree stands between it and the sun. Buildings count as blocks up to half their roof rise, trees as cones and balls, and leafy trees cast no shade from November to March. Clear sky is assumed. Read the result to the nearest half hour at best.
+
+## The past
+
+The Past button lays an older aerial photo on the ground: 1958, 1971, 1995, 2005 or 2015. Today's streets, houses and trees are hidden by default, so the land shows as it was; a button puts them back for comparing. The terrain keeps today's shape.
+
+The photos are Lantmäteriet's orthophotos, fetched with `tools/orto.py` (set `OCOLL` to the collection, for example `orto-historiska-1940-1959`) at 0.64 m and cut by `tools/orto_years.py` into `docs/orto/yYEAR/`. The three oldest are black and white. For 1995 and 2005 the source gives only the year, not the day.
+

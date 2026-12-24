@@ -103,6 +103,10 @@ body { background: var(--sky); color: var(--panel-fg); font-family: var(--font-s
 #route { width: min(320px, calc(100vw - 32px)); }
 .livenote { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; line-height: 1.4; color: var(--panel-fg); }
 .livenote:empty { display: none; }
+#sunout { display: grid; gap: 4px; --sun-sun: #f2b01e; --sun-shade: #8d96a3; --sun-night: #27303f; --sun-pick: rgba(120, 140, 170, .28); }
+#sunout:empty { display: none; }
+#cross { position: fixed; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; z-index: 4; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .55), inset 0 0 0 1.5px rgba(0, 0, 0, .55); }
+#cross[hidden] { display: none; }
 .tool[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
 .search input { width: 230px; cursor: text; font-weight: 400; }
 .search input::placeholder { color: var(--muted); }
@@ -158,6 +162,7 @@ body { background: var(--sky); color: var(--panel-fg); font-family: var(--font-s
 </style>
 
 <div class="app" id="app" data-mode="tour">
+  <div id="cross" hidden></div>
   <canvas id="view" tabindex="0" aria-label="3D view of Lahäll. Use W A S D to move and drag to look around."></canvas>
 
   <div class="corner tl">
@@ -217,6 +222,18 @@ body { background: var(--sky); color: var(--panel-fg); font-family: var(--font-s
           <button type="button" class="tool" id="rshare" hidden>Copy link to this route</button>
           <div class="seg" role="group" aria-label="Trip speed" id="rspeed" hidden><button type="button" data-v="1" aria-pressed="false">Real speed</button><button type="button" data-v="4" aria-pressed="true">4×</button><button type="button" data-v="16" aria-pressed="false">16×</button></div>
           <button type="button" class="tool" id="rclose">Close</button>
+        </div>
+      </div>
+      <div class="scenewrap">
+        <button type="button" class="tool" id="sunb" aria-expanded="false" aria-controls="sunp">Sun</button>
+        <div class="panel scene" id="sunp" hidden>
+          <label for="sunmonth" id="l-sunm">Date</label>
+          <select class="tool rin" id="sunmonth"></select>
+          <button type="button" class="tool" id="sunpick">Measure sun at the ring</button>
+          <button type="button" class="tool" id="suntrees" aria-pressed="true">Trees count: yes</button>
+          <div id="sunout"></div>
+          <span id="sunnote" class="livenote" role="status"></span>
+          <button type="button" class="tool" id="sunclose">Close</button>
         </div>
       </div>
       <div class="scenewrap">
@@ -1986,6 +2003,154 @@ var gps = (function () {
   return { relabel: label };
 })();
 
+/* ---------- sun study: hours of direct sun at one spot, month by month ----------
+   The sun's true path for the 15th of each month. A spot is in shade when the ground, a building or a tree stands between it and the sun.
+   Buildings count as blocks up to half their roof rise, trees as simple cones and balls, leafy trees not at all from November to March. */
+var sunStudy = (function () {
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MANAD = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
+  var DOY = [15, 46, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349], LON = 18.0741;
+  function solar(m) {
+    var n = DOY[m], B = 2 * Math.PI * (n - 81) / 364, eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+    return { decl: 23.44 * Math.sin(2 * Math.PI * (284 + n) / 365), noon: 12 - (LON - 15) / 15 - eot / 60 + (m >= 3 && m <= 9 ? 1 : 0) };
+  }
+  function dirAt(S, t, out) {
+    var H = (t - S.noon) * Math.PI / 12, d = S.decl * Math.PI / 180;
+    var el = Math.asin(Math.sin(LAT) * Math.sin(d) + Math.cos(LAT) * Math.cos(d) * Math.cos(H)), az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(LAT) - Math.tan(d) * Math.cos(LAT)) + Math.PI;
+    out.x = Math.cos(el) * Math.sin(az); out.y = Math.sin(el); out.z = -Math.cos(el) * Math.cos(az); return el;
+  }
+  /* what can stand in the way, sorted into 20 m squares */
+  var CELL = 20, bGrid = {}, tGrid = {}, tops = [], rings = [], ready = false, maxTop = 0;
+  function put(g, x0, z0, x1, z1, v) { for (var i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (var j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) { var k = i + ',' + j; (g[k] || (g[k] = [])).push(v); } }
+  function prepare() {
+    if (ready) return; ready = true;
+    W.buildings.forEach(function (b, bi) {
+      var p = b.p, n = p.length / 2, mean = 0, r = [];
+      for (var i = 0; i < p.length; i += 2) { r.push(p[i] / 10, p[i + 1] / 10); mean += hAt(p[i] / 10, p[i + 1] / 10) / n; }
+      rings[bi] = r; tops[bi] = mean + b.h / 10 + (b.rr || 0) / 20; maxTop = Math.max(maxTop, tops[bi]);
+      put(bGrid, b.bb[0] + 2, b.bb[1] + 2, b.bb[2] - 2, b.bb[3] - 2, bi);
+    });
+    var T = W.trees;
+    for (var i = 0; i < T.length; i += 4) {
+      var x = T[i] / 10, z = T[i + 1] / 10, k = T[i + 2], s = T[i + 3] / 100 * (k === 0 ? 1.15 : 1), sw = M.laser ? Math.pow(s, 0.62) : s, g = hAt(x, z);
+      var t = k === 0 ? { k: 0, x: x, z: z, y0: g + 1.5 * s, y1: g + 10.7 * s, r: 2.5 * sw } : { k: 1, x: x, z: z, yc: g + 5.6 * s, ry: 3.6 * s, r: 3.3 * sw, y1: g + 9.2 * s };
+      maxTop = Math.max(maxTop, t.y1); put(tGrid, x - t.r, z - t.r, x + t.r, z + t.r, t);
+    }
+  }
+  function inside(r, x, z) { var c = false; for (var i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; } return c; }
+  function buildingAt(x, z) { var L = bGrid[Math.floor(x / CELL) + ',' + Math.floor(z / CELL)]; if (!L) return -1; for (var i = 0; i < L.length; i++) if (inside(rings[L[i]], x, z)) return L[i]; return -1; }
+  /* is the way to the sun blocked? d is the direction to the sun */
+  function blocked(x, y, z, d, skip, trees, leaves) {
+    var hx = Math.hypot(d.x, d.z); if (hx < 1e-4) return false;
+    var ux = d.x / hx, uz = d.z / hx, rise = d.y / hx;
+    for (var s = 0.6; s < 700; s += (s < 60 ? 0.6 : 1.5)) {
+      var px = x + ux * s, pz = z + uz * s, py = y + rise * s;
+      if (py > maxTop + 2 && py > 75) return false;
+      if (Math.abs(px) > XW + 60 || Math.abs(pz) > ZW + 60) return false;
+      if (hAt(px, pz) > py + 0.25) return true;
+      var k = Math.floor(px / CELL) + ',' + Math.floor(pz / CELL), L = bGrid[k], i;
+      if (L) for (i = 0; i < L.length; i++) { var bi = L[i]; if (bi !== skip && py < tops[bi] && inside(rings[bi], px, pz)) return true; }
+      if (trees && (L = tGrid[k])) for (i = 0; i < L.length; i++) {
+        var t = L[i], dx = px - t.x, dz = pz - t.z, rr = dx * dx + dz * dz; if (rr > t.r * t.r) continue;
+        if (t.k === 0) { if (py > t.y0 && py < t.y1) { var w = t.r * (t.y1 - py) / (t.y1 - t.y0); if (rr < w * w) return true; } }
+        else if (leaves) { var e = (py - t.yc) / t.ry; if (rr / (t.r * t.r) + e * e < 1) return true; }
+      }
+    }
+    return false;
+  }
+  var AIM = -0.45, STEP = 1 / 6, T0 = 3, T1 = 23, spot = null, month = null, trees = true, res = null, v = { x: 0, y: 0, z: 0 };
+  function measure() {
+    prepare(); res = [];
+    for (var m = 0; m < 12; m++) {
+      var S = solar(m), day = [], sun = 0, up = 0, leaves = m >= 3 && m <= 9;
+      for (var t = T0; t < T1; t += STEP) {
+        var el = dirAt(S, t + STEP / 2, v), st = el <= 0.009 ? 0 : (blocked(spot.x, spot.y, spot.z, v, spot.b, trees, leaves) ? 1 : 2);
+        day.push(st); if (st) up += STEP; if (st === 2) sun += STEP;
+      }
+      res.push({ day: day, sun: sun, up: up });
+    }
+  }
+  /* the spot: where the middle of the view meets the ground, or a roof */
+  var mark = new THREE.Group();
+  (function () {
+    function flat(geo, c, o, order) { var m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false, depthTest: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = order; return m; }
+    mark.add(flat(new THREE.RingGeometry(1.5, 2.3, 40), '#ffffff', 0.95, 993)); mark.add(flat(new THREE.RingGeometry(1.7, 2.1, 40), '#e8a100', 1, 994)); mark.add(flat(new THREE.CircleGeometry(0.5, 20), '#e8a100', 1, 994));
+    mark.visible = false; scene.add(mark);
+  })();
+  function pick() {
+    prepare();
+    camera.updateMatrixWorld(); var o = camera.position, d = new THREE.Vector3(0, AIM, 0.5).unproject(camera).sub(o).normalize();   /* below the middle, so the panel never covers the aim */
+    function surf(x, z) { var g = hAt(x, z), b = buildingAt(x, z); return b >= 0 ? Math.max(g, tops[b]) : g; }
+    var hit = null, prev = 0;
+    for (var s = 0.5; s < 3000; s += (s < 100 ? 0.5 : 2)) { var x = o.x + d.x * s, y = o.y + d.y * s, z = o.z + d.z * s; if (y < surf(x, z)) { hit = [prev, s]; break; } prev = s; }
+    if (!hit) return false;
+    for (var i = 0; i < 12; i++) { var mid = (hit[0] + hit[1]) / 2; if (o.y + d.y * mid < surf(o.x + d.x * mid, o.z + d.z * mid)) hit[1] = mid; else hit[0] = mid; }
+    var X = o.x + d.x * hit[1], Z = o.z + d.z * hit[1], b = buildingAt(X, Z), g = b >= 0 ? Math.max(hAt(X, Z), tops[b]) : hAt(X, Z);
+    spot = { x: X, z: Z, y: g + 1.2, b: b, roof: b >= 0 }; mark.position.set(X, g + 0.5, Z); mark.visible = true; return true;
+  }
+  /* drawing */
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, at, text) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); if (text !== undefined) e.textContent = text; return e; }
+  function hrs(h) { return (Math.round(h * 2) / 2).toString().replace('.', T('.', ',')); }
+  function draw() {
+    var box = $('sunout'); while (box.firstChild) box.removeChild(box.firstChild);
+    if (!res) return;
+    var m = month === null ? 5 : month, Wd = 256, svg = el('svg', { viewBox: '0 0 ' + Wd + ' 96', width: '100%', role: 'img', 'aria-label': T('Hours of direct sun per day, month by month', 'Timmar direkt sol per dag, månad för månad') });
+    var max = 0; res.forEach(function (r) { max = Math.max(max, r.up); });
+    res.forEach(function (r, i) {
+      var x = 4 + i * 21, hu = r.up / max * 62, hs = r.sun / max * 62, g = el('g', { 'data-m': i, style: 'cursor:pointer' });
+      g.appendChild(el('rect', { x: x, y: 0, width: 19, height: 96, fill: i === m ? 'var(--sun-pick)' : 'transparent' }));
+      g.appendChild(el('rect', { x: x + 2, y: 70 - hu, width: 15, height: hu, fill: 'var(--sun-shade)' }));
+      g.appendChild(el('rect', { x: x + 2, y: 70 - hs, width: 15, height: hs, fill: 'var(--sun-sun)' }));
+      g.appendChild(el('text', { x: x + 9.5, y: 82, 'text-anchor': 'middle', 'font-size': 8.5, fill: 'var(--panel-fg)' }, (LANG === 'sv' ? MANAD : MONTHS)[i].charAt(0).toUpperCase()));
+      g.appendChild(el('text', { x: x + 9.5, y: 93, 'text-anchor': 'middle', 'font-size': 7.5, fill: 'var(--panel-fg)' }, hrs(r.sun)));
+      svg.appendChild(g);
+    });
+    svg.addEventListener('click', function (e) { var g = e.target.parentNode, i = g && g.getAttribute && g.getAttribute('data-m'); if (i !== null && i !== undefined) setMonth(+i); });
+    box.appendChild(svg);
+    var r = res[m], n = r.day.length, bw = (Wd - 8) / n, strip = el('svg', { viewBox: '0 0 ' + Wd + ' 34', width: '100%', role: 'img', style: 'cursor:pointer', 'aria-label': T('Sun and shade through the day', 'Sol och skugga under dagen') });
+    r.day.forEach(function (st, i) { strip.appendChild(el('rect', { x: 4 + i * bw, y: 2, width: bw + 0.3, height: 16, fill: st === 2 ? 'var(--sun-sun)' : st === 1 ? 'var(--sun-shade)' : 'var(--sun-night)' })); });
+    for (var h = 4; h <= 22; h += 3) { var x = 4 + (h - T0) / STEP * bw; strip.appendChild(el('rect', { x: x, y: 18, width: 0.6, height: 4, fill: 'var(--panel-fg)' })); strip.appendChild(el('text', { x: x, y: 31, 'text-anchor': 'middle', 'font-size': 8, fill: 'var(--panel-fg)' }, h)); }
+    strip.addEventListener('click', function (e) { var b = strip.getBoundingClientRect(), t = T0 + ((e.clientX - b.left) / b.width * Wd - 4) / bw * STEP; if (month === null) setMonth(m); setTime(Math.max(T0, Math.min(T1, t))); });
+    box.appendChild(strip);
+  }
+  function note() {
+    var n = $('sunnote');
+    if (!res) { n.textContent = T('Put the white ring on a spot, a terrace or a roof, then measure.', 'Lägg den vita ringen på en plats, en uteplats eller ett tak, och mät.'); return; }
+    var m = month === null ? 5 : month, r = res[m], name = (LANG === 'sv' ? MANAD : MONTHS)[m];
+    n.textContent = T('In ' + name + ': about ' + hrs(r.sun) + ' h of direct sun out of ' + hrs(r.up) + ' h of daylight' + (spot.roof ? ', measured on the roof' : '') + '. Yellow is sun, grey is shade. Tap a month, or tap the day strip to set the clock. Clear sky assumed; houses and trees are simplified, so read it to the nearest half hour at best.',
+      'I ' + name + ': ungefär ' + hrs(r.sun) + ' h direkt sol av ' + hrs(r.up) + ' h dagsljus' + (spot.roof ? ', mätt på taket' : '') + '. Gult är sol, grått är skugga. Tryck på en månad, eller på dagsremsan för att ställa klockan. Klar himmel förutsätts; hus och träd är förenklade, så läs det på en halvtimme när i bästa fall.');
+  }
+  function setMonth(m) {
+    month = m; $('sunmonth').value = m === null ? '' : String(m);
+    if (m !== null) {
+      var want = (m === 11 || m <= 1) ? 'winter' : (m >= 8 ? 'autumn' : 'summer'); if (seasonNow !== want) setSeason(want);
+      var S = solar(m); SEASON.decl = S.decl; SEASON.noon = S.noon; if (todOverride === null) todOverride = Math.min(15, S.noon + 1.5); applySky(true);
+    }
+    draw(); note();
+  }
+  function label() {
+    var sel = $('sunmonth'), keep = sel.value; while (sel.firstChild) sel.removeChild(sel.firstChild);
+    var o = document.createElement('option'); o.value = ''; o.textContent = T('As the season', 'Som årstiden'); sel.appendChild(o);
+    (LANG === 'sv' ? MANAD : MONTHS).forEach(function (n, i) { var e = document.createElement('option'); e.value = String(i); e.textContent = T('15 ' + n, '15 ' + n); sel.appendChild(e); });
+    sel.value = keep; $('suntrees').textContent = trees ? T('Trees count: yes', 'Träd räknas: ja') : T('Trees count: no', 'Träd räknas: nej');
+    draw(); note();
+  }
+  function place() { var r = canvas.getBoundingClientRect(), c = $('cross'); c.style.left = (r.left + r.width / 2) + 'px'; c.style.top = (r.top + r.height * (1 - AIM) / 2) + 'px'; }
+  function open(v) { $('sunp').hidden = !v; $('sunb').setAttribute('aria-expanded', String(v)); $('cross').hidden = !v; if (v) { place(); note(); } }
+  $('sunb').addEventListener('click', function () { open($('sunp').hidden); });
+  $('sunclose').addEventListener('click', function () { open(false); canvas.focus(); });
+  $('sunmonth').addEventListener('change', function () { setMonth(this.value === '' ? null : +this.value); });
+  $('sunpick').addEventListener('click', function () {
+    if (!pick()) { $('sunnote').textContent = T('The ring does not meet the ground. Look down a little.', 'Ringen träffar inte marken. Titta ner lite.'); return; }
+    measure(); draw(); note();
+  });
+  $('suntrees').addEventListener('click', function () { trees = !trees; this.setAttribute('aria-pressed', String(trees)); if (spot) measure(); label(); });
+  $('seasons').addEventListener('click', function () { month = null; $('sunmonth').value = ''; draw(); note(); });
+  window.addEventListener('resize', function () { if (!$('sunp').hidden) place(); });
+  return { relabel: label, state: function () { return { spot: spot, res: res, month: month }; } };
+})();
+
 var searchFind = null;
 /* ---------- search: addresses, streets, places, coordinates ---------- */
 (function () {
@@ -2648,6 +2813,7 @@ var STATIC = [
   ['#seasons [data-v=summer]', 'Summer', 'Sommar'], ['#seasons [data-v=autumn]', 'Autumn', 'Höst'], ['#seasons [data-v=winter]', 'Winter', 'Vinter'],
   ['#weathers [data-v=clear]', 'Clear', 'Klart'], ['#weathers [data-v=cloudy]', 'Cloudy', 'Mulet'], ['#weathers [data-v=rain]', 'Rain', 'Regn'], ['#weathers [data-v=fog]', 'Fog', 'Dimma'], ['#weathers [data-v=snow]', 'Snow', 'Snö'],
   ['#details [data-v=auto]', 'Auto', 'Auto'], ['#details [data-v=high]', 'High', 'Hög'], ['#details [data-v=medium]', 'Medium', 'Medel'], ['#details [data-v=low]', 'Low', 'Låg'],
+  ['#sunclose', 'Close', 'Stäng'], ['#sunb', 'Sun', 'Sol'], ['#l-sunm', 'Date', 'Datum'], ['#sunpick', 'Measure sun at the ring', 'Mät solen vid ringen'],
   ['#live', 'Live: match Täby right now', 'Live: som i Täby just nu'], ['#vshare', 'Copy link to this view', 'Kopiera länk till den här vyn'], ['#sceneclose', 'Close', 'Stäng'], ['#rclose', 'Close', 'Stäng'],
   ['#rt', 'Route', 'Rutt'], ['label[for=rfrom]', 'From', 'Från'], ['label[for=rto]', 'To', 'Till'], ['#rgo', 'Show route', 'Visa rutt'], ['#rshare', 'Copy link to this route', 'Kopiera länk till den här rutten'],
   ['#rmodes [data-v=walk]', 'Walk', 'Gå'], ['#rmodes [data-v=drive]', 'Drive', 'Bil'], ['#rmodes [data-v=bike]', 'Cycle', 'Cykel'], ['#rmodes [data-v=train]', 'Train', 'Tåg'], ['#rmodes [data-v=bus]', 'Bus', 'Buss'],
@@ -2670,7 +2836,7 @@ function applyLang() {
   STATIC_HTML.forEach(function (r) { var e = document.querySelector(r[0]); if (e) e.innerHTML = T(r[1], r[2]); });
   PLACEHOLDERS.forEach(function (r) { var e = document.querySelector(r[0]); if (e) e.setAttribute('placeholder', T(r[1], r[2])); });
   $('snd').textContent = sound.isOn() ? T('Sound on', 'Ljud på') : T('Sound off', 'Ljud av');
-  gps.relabel(); journey.relabel(); quality.set(quality.state()[0]); lastStreet = null; hud();
+  gps.relabel(); sunStudy.relabel(); journey.relabel(); quality.set(quality.state()[0]); lastStreet = null; hud();
 }
 $('lang').addEventListener('click', function () { LANG = LANG === 'sv' ? 'en' : 'sv'; try { localStorage.setItem('lahall-lang', LANG); } catch (e) {} applyLang(); });
 applyLang();
@@ -2684,7 +2850,7 @@ window.addEventListener('hashchange', function () { try { openLink(); } catch (e
   $('hellogo').addEventListener('click', function () { $('hello').hidden = true; try { localStorage.setItem('lahall-seen', '1'); } catch (e) {} canvas.focus(); });
 })();
 requestAnimationFrame(frame);
-window.__lahall = { quality: quality, dbg: function (mode) { return journey.components(mode); }, journey: journey, live: live, setSeason: setSeason, setWeather: setWeather, me: me, setMode: setMode, goTo: goTo, traffic: traffic, hAt: hAt, photo: photo, train: train, SL29: SL29, roofs: function () { return [roofU.value, !!roofTexU.value]; } };
+window.__lahall = { quality: quality, sun: sunStudy, dbg: function (mode) { return journey.components(mode); }, journey: journey, live: live, setSeason: setSeason, setWeather: setWeather, me: me, setMode: setMode, goTo: goTo, traffic: traffic, hAt: hAt, photo: photo, train: train, SL29: SL29, roofs: function () { return [roofU.value, !!roofTexU.value]; } };
 }
 })();
 </script>

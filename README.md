@@ -61,3 +61,9 @@ The photo is worked over before it is cut, in this order (each step is one scrip
 4. `orto_tiles.py` cuts the result; `roofs.jpg`, `outer.jpg` and `green.png` are copied in afterwards, since it clears the folder.
 
 `docs/orto/outer.jpg` is a coarse photo of the 12 km around (`OXW=6000 OZW=6000 orto.py outer.npy 2.56`). In winter the photo stays, under a layer of snow.
+
+## Sun and shade
+
+The Sun button measures direct sun at one spot. Put the white ring on a terrace, a lawn or a roof and measure: the panel shows hours of sun per day for the 15th of each month, and when in the day the spot is lit. Picking a month also moves the model's sun to that date, so the cast shadows match.
+
+The sun's path is computed for Täby (declination and equation of time, summer time April to October). A spot is in shade when terrain, a building or a tree stands between it and the sun. Buildings count as blocks up to half their roof rise, trees as cones and balls, and leafy trees cast no shade from November to March. Clear sky is assumed. Read the result to the nearest half hour at best.

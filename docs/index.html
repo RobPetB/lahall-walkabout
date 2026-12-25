@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{height:100%}body{margin:0;font:14px system-ui,sans-serif}[hidden]{display:none!important}</style></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Lahäll Walkabout</title>
-<meta name="claude:search" content="An explorable 3D model of the neighbourhood Lahäll in Täby, Sweden, built from open map, laser and aerial photo data. Walk, fly, drive, cycle or ride the train through real streets, search addresses, change time of day, season and weather, measure hours of sun at a spot month by month, and lay aerial photos from 1958 to 2015 on the ground. A built-in game, Home before dark, has you sneak home from the station past the walking dead without any weapons. A virtual walkabout, digital twin or 3D neighbourhood map.">
+<meta name="claude:search" content="An explorable 3D model of the neighbourhood Lahäll in Täby, Sweden, built from open map, laser and aerial photo data. Walk, fly, drive, cycle or ride the train through real streets, search addresses, change time of day, season and weather, measure hours of sun at a spot month by month, and lay aerial photos from 1958 to 2015 on the ground. A built-in game, Home before dark, has you sneak home from the station past the walking dead without any weapons, on foot, by bike or by train. A virtual walkabout, digital twin or 3D neighbourhood map.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
 <style>
 /* Layout: one full-bleed 3D view; controls float in the four corners like signage bolted to the scene. */
@@ -288,7 +288,7 @@ body { background: var(--sky); color: var(--panel-fg); font-family: var(--font-s
     <div class="panel tripbar" id="gamebar" hidden>
       <span id="gameinfo" role="status"></span>
       <span id="gamemsg" class="livenote" role="status"></span>
-      <div class="trow" id="gamerow"><button type="button" class="tool mini" id="gsneak" aria-pressed="false">Sneak</button><button type="button" class="tool mini" id="grun" aria-pressed="false">Run</button><button type="button" class="tool mini" id="gquit">Give up</button></div>
+      <div class="trow" id="gamerow"><button type="button" class="tool mini" id="gsneak" aria-pressed="false">Sneak</button><button type="button" class="tool mini" id="grun" aria-pressed="false">Run</button><button type="button" class="tool mini" id="gboard" hidden>Board the train (E)</button><button type="button" class="tool mini" id="gquit">Give up</button></div>
       <div class="trow" id="gameend" hidden><button type="button" class="tool mini" id="gagain">Play again</button><button type="button" class="tool mini" id="gclose">Close</button></div>
     </div>
     <div class="panel tripbar" id="tripbar" hidden>
@@ -2875,6 +2875,32 @@ var game = (function () {
   function mkBike() { var g = new THREE.Group(); g.userData.keep = true; var b = new THREE.Mesh(G.bike, new THREE.MeshLambertMaterial({ vertexColors: true, color: '#1f4f96' })); b.castShadow = true; g.add(b);
     var l = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 40, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#4aa3ff', transparent: true, opacity: 0.4, depthWrite: false, fog: false, side: THREE.DoubleSide })); l.position.y = 21; g.add(l); g.visible = false; scene.add(g); return g; }
   var bikeObj = [mkBike(), mkBike()];
+  /* the train: a shuttle between the three stations, on its own clock. Nothing reaches you on board, but its arrival draws them to the platform. */
+  var TS = W.train.stops.slice(0, 3), TN = W.train.names || [], tr = { s: 0, dir: -1, v: 0, dwell: 0, to: 0 }, aboard = false, eKey = false, tq = {};
+  function trainStart() { tr.s = TS[1]; tr.dir = -1; tr.v = 0; tr.dwell = 4; tr.to = 0; aboard = false; }
+  function trainStep(dt) {
+    if (TS.length < 3) return;
+    if (tr.dwell > 0) { tr.dwell -= dt; tr.v = 0; if (tr.dwell <= 0) { var at = TS.indexOf(tr.s); if (at === 0) tr.dir = 1; else if (at === 2) tr.dir = -1; tr.to = at + tr.dir; } }
+    else {
+      var left = Math.abs(TS[tr.to] - tr.s), want = Math.min(15, Math.sqrt(2 * 0.9 * left) + 0.4); tr.v += Math.max(-2 * dt, Math.min(1.1 * dt, want - tr.v)); tr.s += tr.dir * Math.min(left, tr.v * dt);
+      if (left < 0.3) { tr.s = TS[tr.to]; tr.v = 0; tr.dwell = 20; var q = train.at(tr.s, tq);
+        Z.forEach(function (z) { if (z.state !== 'chase' && Math.hypot(z.x - q.x, z.z - q.z) < 75) { z.state = 'seek'; z.tx = q.x; z.tz = q.z; z.mem = 14; } });
+        if (aboard) say('The train is at ' + TN[tr.to] + '. Press E to get off. The noise draws them here.', 'Tåget står vid ' + TN[tr.to] + '. Tryck E för att kliva av. Ljudet drar hit dem.', 9); }
+    }
+    train.drive(tr.s, tr.dir, tr.v);
+  }
+  function canBoard() { if (aboard || me.mode !== 'walk' || tr.dwell <= 0) return false; var q = train.at(tr.s, tq); return Math.hypot(me.x - q.x, me.z - q.z) < 34; }
+  function board() {
+    if (!on) return;
+    if (aboard) { if (tr.dwell <= 0) return; var q = train.at(tr.s, tq), ox = Math.cos(q.a) * 4.5, oz = -Math.sin(q.a) * 4.5; aboard = false; me.x = q.x + ox; me.z = q.z + oz; setMode('walk'); say('You are off the train.', 'Du är av tåget.', 4); }
+    else if (canBoard()) { aboard = true; setMode('train'); Z.forEach(function (z) { if (z.state === 'chase') { z.state = 'seek'; z.mem = 6; } }); say('On board. Nothing reaches you here. Get off at a station with E.', 'Ombord. Här når inget dig. Kliv av vid en station med E.', 7); }
+    btns();
+  }
+  function trainText() {
+    if (TS.length < 3) return '';
+    if (tr.dwell > 0) return T('train at ', 'tåg vid ') + TN[TS.indexOf(tr.s)] + T(', leaves in ', ', går om ') + Math.ceil(tr.dwell) + ' s';
+    return T('train to ', 'tåg mot ') + TN[tr.to] + T(' in ', ' om ') + Math.max(1, Math.round(Math.abs(TS[tr.to] - tr.s) / 12)) + ' s';
+  }
   function here() { return me.mode === 'bike' && ride.on ? { x: ride.x, z: ride.z } : { x: me.x, z: me.z }; }
   function los(ax, az, bx, bz) { var d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 2.5); for (var i = 1; i < n; i++) { var t = i / n; if (inBuilding(ax + (bx - ax) * t, az + (bz - az) * t)) return false; } return true; }
   function elev(t) { var H = (t - SEASON.noon) * Math.PI / 12, d = SEASON.decl * Math.PI / 180; return Math.asin(Math.sin(LAT) * Math.sin(d) + Math.cos(LAT) * Math.cos(d) * Math.cos(H)) * 180 / Math.PI; }
@@ -2911,7 +2937,7 @@ var game = (function () {
     setMode('walk'); var f = freeSpot(START[0], START[1]); me.x = f[0]; me.z = f[1]; me.y = standY(me.x, me.z, 1e9) + EYE; me.yaw = Math.atan2(-(goal.x - me.x), -(goal.z - me.z)); me.pitch = 0;
     var ts = sunsetHour(); tDark = ts; while (elev(tDark) > -5 && tDark < ts + 3) tDark += 0.01;
     var tStart = ts - 0.35; rate = (tDark - tStart) / (9 * 60); setTime(tStart); dark = false;
-    spawn(); placeBikes(); hasBike = false; stamina = 1; spent = false; sneakT = runT = false; t0 = performance.now();
+    spawn(); placeBikes(); trainStart(); hasBike = false; stamina = 1; spent = false; sneakT = runT = false; t0 = performance.now();
     beacon.position.set(goal.x, hAt(goal.x, goal.z), goal.z); beacon.visible = true;
     [torsoM, headM, legM, eyeM].forEach(function (m) { m.visible = true; });
     on = true; gameWalk = walkSpeed; $('gamep').hidden = true; $('gameb').setAttribute('aria-expanded', 'false'); $('gamebar').hidden = false; $('gameend').hidden = true; $('gamerow').hidden = false; app.setAttribute('data-game', '1'); btns();
@@ -2962,26 +2988,30 @@ var game = (function () {
     var arrow = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round(rel / (Math.PI / 4)) % 8) + 8) % 8], left = Math.max(0, Math.round((tDark - tod) / rate));
     var chasing = 0; Z.forEach(function (z) { if (z.state === 'chase') chasing++; });
     var st = Math.round(stamina * 5), meter = ''; for (var i = 0; i < 5; i++) meter += i < st ? '▮' : '▯';
-    $('gameinfo').textContent = T('Home ', 'Hem ') + arrow + ' ' + Math.round(d / 10) * 10 + ' m · ' + (dark ? T('dark', 'mörkt') : T('dark in ', 'mörkt om ') + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2)) + ' · ' + T('breath ', 'ork ') + meter + (chasing ? ' · ' + chasing + T(' after you', ' efter dig') : '');
+    $('gameinfo').textContent = T('Home ', 'Hem ') + arrow + ' ' + Math.round(d / 10) * 10 + ' m · ' + (dark ? T('dark', 'mörkt') : T('dark in ', 'mörkt om ') + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2)) + ' · ' + T('breath ', 'ork ') + meter + (chasing ? ' · ' + chasing + T(' after you', ' efter dig') : '') + (trainText() ? ' · ' + trainText() : '');
   }
   function btns() {
     $('gsneak').setAttribute('aria-pressed', String(sneakT)); $('grun').setAttribute('aria-pressed', String(runT));
+    $('gboard').hidden = !(on && (canBoard() || (aboard && tr.dwell > 0))); $('gboard').textContent = aboard ? T('Get off (E)', 'Kliv av (E)') : T('Board the train (E)', 'Kliv på tåget (E)'); $('gsneak').hidden = $('grun').hidden = aboard;
   }
   function step(dt) {
     if (!on) return;
-    if (me.mode !== 'walk' && !(me.mode === 'bike' && hasBike)) { end('left'); return; }
+    if (me.mode !== 'walk' && !(me.mode === 'bike' && hasBike) && !(me.mode === 'train' && aboard)) { end('left'); return; }
+    if (aboard && me.mode !== 'train') aboard = false;
+    trainStep(dt); if (eKey) { eKey = false; board(); if (!on) return; }
+    var cb = canBoard() || (aboard && tr.dwell > 0); if ($('gboard').hidden === cb) btns();
     if (elev(tod) > -12) setTime(tod + dt * rate);
     var p = here(), nowDark = sunEl < -5;
     if (nowDark && !dark) { dark = true; say('It is dark. They see less now, but they are faster than you can walk.', 'Det är mörkt. De ser sämre nu, men är snabbare än du hinner gå.', 8); }
-    if (Math.hypot(p.x - goal.x, p.z - goal.z) < 10) { end('home'); return; }
+    if (!aboard && Math.hypot(p.x - goal.x, p.z - goal.z) < 10) { end('home'); return; }
     if (!hasBike && me.mode === 'walk') for (var b = 0; b < bikes.length; b++) if (!bikes[b].taken && Math.hypot(p.x - bikes[b].x, p.z - bikes[b].z) < 3.5) {
       bikes[b].taken = true; bikeObj[b].visible = false; hasBike = true; setMode('bike'); say('A bike. Fast, but they hear it from far away. Press F to get off.', 'En cykel. Snabb, men de hör den på långt håll. Tryck F för att kliva av.', 7); return; }
     var R = noise(), sight = (dark ? 30 : 50) * ((cKey || sneakT) && me.mode === 'walk' ? 0.5 : 1), chaseV = dark ? 6 : 4.8, nearest = 1e9;
     for (var i = 0; i < Z.length; i++) {
       var z = Z[i], dx = p.x - z.x, dz = p.z - z.z, d = Math.hypot(dx, dz);
-      if (d < 1.25) { end('caught'); return; }
+      if (d < 1.25 && !aboard) { end('caught'); return; }
       z.t -= dt;
-      if (z.t <= 0 && d < 90) { z.t = 0.2 + Math.random() * 0.1;
+      if (z.t <= 0 && d < 90 && !aboard) { z.t = 0.2 + Math.random() * 0.1;
         var seen = false; if (d < sight) { var a = Math.atan2(dx, dz) - z.h; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; seen = (Math.abs(a) < 1.05 || d < 7 || z.state === 'chase') && los(z.x, z.z, p.x, p.z); }
         if (seen) { z.state = 'chase'; z.tx = p.x; z.tz = p.z; z.mem = 4; }
         else if (d < R && z.state !== 'chase') { z.state = 'seek'; z.tx = p.x; z.tz = p.z; z.mem = 9; }
@@ -3000,7 +3030,8 @@ var game = (function () {
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('gamemsg').textContent = ''; }
     barT -= dt; if (barT <= 0) { barT = 0.25; bar(); }
   }
-  window.addEventListener('keydown', function (e) { if (e.key === 'c' || e.key === 'C') cKey = true; });
+  window.addEventListener('keydown', function (e) { if (e.key === 'c' || e.key === 'C') cKey = true; if (on && !e.repeat && (e.key === 'e' || e.key === 'E') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) eKey = true; });
+  $('gboard').addEventListener('click', function () { board(); canvas.focus(); });
   window.addEventListener('keyup', function (e) { if (e.key === 'c' || e.key === 'C') cKey = false; });
   $('gsneak').addEventListener('click', function () { sneakT = !sneakT; if (sneakT) runT = false; btns(); canvas.focus(); });
   $('grun').addEventListener('click', function () { runT = !runT; if (runT) sneakT = false; btns(); canvas.focus(); });
@@ -3013,14 +3044,14 @@ var game = (function () {
   $('gamehome').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); start(); } e.stopPropagation(); });
   $('gamehome').addEventListener('keyup', function (e) { e.stopPropagation(); });
   function relabel() {
-    $('gametext').textContent = T('You get off the train at Lahäll station as the sun goes down, and the dead are out on the streets. Get home before dark. Nothing to shoot with: sneak past them, put a house between you and them, run while your breath lasts, or find one of the two bikes under the blue lights. They hear a runner and a bike from far off, and at dusk they see about fifty metres. Red eyes mean one has seen you.',
-      'Du kliver av tåget vid Lahäll station när solen går ner, och de döda är ute på gatorna. Ta dig hem före mörkret. Inget att skjuta med: smyg förbi dem, ställ ett hus mellan er, spring så länge orken räcker, eller hitta en av de två cyklarna under de blå ljusen. De hör den som springer eller cyklar på långt håll, och i skymningen ser de ungefär femtio meter. Röda ögon betyder att en har sett dig.');
-    $('gamekeys').textContent = T('C sneak · Shift run · F gets you off the bike. Changing to Fly, Drive or Train ends the game.', 'C smyg · Shift spring · F kliver av cykeln. Byter du till Flyg, Kör eller Tåg avslutas spelet.');
+    $('gametext').textContent = T('You get off the train at Lahäll station as the sun goes down, and the dead are out on the streets. Get home before dark. Nothing to shoot with: sneak past them, put a house between you and them, run while your breath lasts, find one of the two bikes under the blue lights, or take the train: it shuttles between Lahäll, Näsby allé and Näsbypark, nothing reaches you on board, but its arrival draws them to the platform. They hear a runner and a bike from far off, and at dusk they see about fifty metres. Red eyes mean one has seen you.',
+      'Du kliver av tåget vid Lahäll station när solen går ner, och de döda är ute på gatorna. Ta dig hem före mörkret. Inget att skjuta med: smyg förbi dem, ställ ett hus mellan er, spring så länge orken räcker, hitta en av de två cyklarna under de blå ljusen, eller ta tåget: det pendlar mellan Lahäll, Näsby allé och Näsbypark, inget når dig ombord, men när det kommer in dras de till perrongen. De hör den som springer eller cyklar på långt håll, och i skymningen ser de ungefär femtio meter. Röda ögon betyder att en har sett dig.');
+    $('gamekeys').textContent = T('C sneak · Shift run · E boards the train or gets you off · F gets you off the bike. Changing to Fly, Drive or Train yourself ends the game.', 'C smyg · Shift spring · E kliver på eller av tåget · F kliver av cykeln. Byter du själv till Flyg, Kör eller Tåg avslutas spelet.');
     if (!$('gamenote').textContent) $('gamenote').textContent = '';
     if (on) { btns(); bar(); }
   }
   relabel();
-  return { step: step, relabel: relabel, state: function () { return { on: on, z: Z, goal: goal, bikes: bikes, dark: dark, stamina: stamina, tDark: tDark, rate: rate }; }, start: start };
+  return { step: step, relabel: relabel, board: board, state: function () { return { on: on, tr: tr, aboard: aboard, z: Z, goal: goal, bikes: bikes, dark: dark, stamina: stamina, tDark: tDark, rate: rate }; }, start: start };
 })();
 
 /* ---------- loop ---------- */

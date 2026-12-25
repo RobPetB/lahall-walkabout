@@ -76,7 +76,7 @@ The photos are Lantmäteriet's orthophotos, fetched with `tools/orto.py` (set `O
 
 ## Home before dark
 
-The Game button starts a small game. You get off the train at Lahäll station at sunset and walk home, to a random address or one you type, while seventy of the dead patrol the streets between. There is nothing to shoot with. You sneak (C), run while your breath lasts (Shift), put a house between you and them, or pick up one of two bikes.
+The Game button starts a small game. You get off the train at Lahäll station at sunset and walk home, to a random address or one you type, while seventy of the dead patrol the streets between. There is nothing to shoot with. You sneak (C), run while your breath lasts (Shift), put a house between you and them, pick up one of two bikes, or take the train (E to board and get off). The train shuttles between Lahäll, Näsby allé and Näsbypark on the game's own clock; nothing reaches you on board, but its arrival draws the dead within 75 m to the platform.
 
 They hear you by how fast you move and see about fifty metres at dusk, thirty in the dark, when they also get faster than a walk. Houses block their sight; hedges and trees do not. An address you type stays in the page and is not saved or sent anywhere.
 
